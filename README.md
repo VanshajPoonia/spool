@@ -25,6 +25,7 @@ Open `/board?demo=1` to explore with sample data, or paste a GitHub token on the
 
 | Variable | Used for |
 | --- | --- |
+| `FLAGSMITH_SERVER_KEY` | A Flagsmith server-side environment key. Without it the landing page always shows the original hero and no test runs. |
 | `GITHUB_TOKEN` | Raises the rate limit for the server's GitHub searches: the landing page's live repo search (`/api/discover`) and guests' good first issues (`/api/first-issues`). Without it the server searches unauthenticated, 10 a minute for the whole site, and a busy minute shows "rate-limiting, try again in a minute". |
 
 ## Deploy
@@ -59,6 +60,18 @@ Six tabs: Bay, Plan, Find, Repos, Programs, Settings. Find holds Discover and Fo
 Keyboard on the board: `j`/`k` move, `Enter` opens details, `o` opens on GitHub, `p` pins, `s` snoozes a day, `/` filters, `Shift E` marks everything seen, `?` lists shortcuts.
 
 Anywhere in the app, `Cmd K` (`Ctrl K`), or Search in the sidebar, jumps to a page, a thread (it opens in the board's drawer), a repo's page, one of your orgs or follows, a saved GSoC organisation or one of your own plan tasks, and runs a few actions (refresh, mark everything seen, theme, sample data) with their keys shown.
+
+## The hero A/B test (Flagsmith)
+
+Built for the WeMakeDevs x Flagsmith Toggle Wars hackathon, Track 01. The question: should a tool that needs a GitHub token lead with the token ask or with a demo?
+
+- Flag `hero_lead` is multivariate. `control` leads with "Connect GitHub". `demo` leads with "Open the sample board" and the nav button says "Sample board". Nothing else changes.
+- `src/proxy.ts` runs on `/` only. A new visitor gets a random ID in a cookie. The proxy reads the experiment flag for that ID with the Flagsmith Node SDK, which records the exposure, then rewrites to the static `/v/control` or `/v/demo` page. A returning visitor keeps their version with no Flagsmith call.
+- Two metrics, both counted once per visitor. `board_opened` fires when any board loads (sample, own or guest). `token_connected` fires when the sign-on form verifies a token. The browser posts the event name to `/api/experiment` on Spool's own origin, so the CSP stays as it was. That route sends it to Flagsmith with the cookie ID.
+- Flagsmith only ever gets the random ID and those two event names. Never the token, the login or GitHub data. The landing footer says so.
+- No Flagsmith key, or Flagsmith down: the visitor sees the original page and no cookie is set.
+
+To run it, set `FLAGSMITH_SERVER_KEY` and start the experiment in the Flagsmith dashboard. The decision rule was written before launch and lives in `docs/experiment.md`.
 
 ## How "who moves next" is decided
 

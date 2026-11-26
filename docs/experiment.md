@@ -1,0 +1,34 @@
+# The hero experiment
+
+Written before any data. Flagsmith experiment 641 on the Spool project.
+
+**Question:** should a developer tool that needs a GitHub token lead with the token ask, or with a demo?
+
+**Hypothesis:** leading with the sample board gets more visitors into a board. It may also cut how many connect a token, because the demo is enough for some people.
+
+**Variants** (only the hero and the nav button change, everything else stays the same):
+- **A, control (today):** hero main button "Connect GitHub", quiet link "Open the sample board". Nav button "Connect GitHub".
+- **B, demo first:** hero main button "Open the sample board", quiet link "Connect GitHub". Nav button "Sample board".
+
+**Unit:** an anonymous visitor ID in a first-party cookie. Never tied to a GitHub login.
+
+**Exposure:** the landing page is served with a variant (Flagsmith records it when the experiment flag is read).
+
+**Metrics:**
+- **Primary, `board_opened`:** the visitor opens any board in the same visit: the sample board, their own board, or Find as a guest. Expected base rate 20 to 40%.
+- **Secondary, `token_connected`:** the sign-on form verifies a token. Expected base rate 3 to 10%. Read as a direction, not a verdict.
+
+**Traffic needed** (per variant, 80% power, two-sided 5%):
+
+| Base rate | Lift to detect | Visitors per variant |
+| --- | --- | --- |
+| 20% | to 30% | about 290 |
+| 10% | to 15% | about 680 |
+| 5% | to 7.5% | about 1,470 |
+
+**Decision rule** (applied once, at 4 PM IST on 29 Nov, no stopping early):
+1. Under 200 exposures per variant: report it as underpowered, give the interval, and say how many more visitors would settle it.
+2. B's chance to beat A on `board_opened` is 90% or more: B wins the primary metric.
+3. That chance is 10% or less: A wins the primary metric.
+4. Anything in between: inconclusive. Report lift and credible interval honestly.
+5. Whatever the primary result, check `token_connected`. If B looks worse there (chance B is worse 80% or more), report the trade-off and don't ship B blindly.
