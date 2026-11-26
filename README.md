@@ -2,6 +2,16 @@
 
 The open source manager that knows whose move it is. Spool puts every PR, issue, review request and mention you have open on GitHub in one bay of printed strips, sorted by who owes the next reply: **your move** when someone answered, **their move** when you're waiting, **stalled** when nobody has spoken for too long. It also tracks repo-by-repo progress, finds young repos and good first issues in your interests, and puts GSoC, YC, Hacktoberfest and Product Hunt dates on the same wall.
 
+## Toggle Wars entry (Track 01, Test Something Real)
+
+Spool is the app. The entry is one A/B test on its landing page, run with Flagsmith Experimentation: does a tool that needs a GitHub token get more people into a board when it leads with a demo? The full write-up is in [The hero A/B test](#the-hero-ab-test-flagsmith). The rule for reading the result was written before any data and is in [`docs/experiment.md`](docs/experiment.md).
+
+- Flagsmith does the work: a multivariate flag `hero_lead` picks the version, two metrics count `board_opened` and `token_connected`, and Experimentation reads the results.
+- Real visitors and simulated visitors are kept apart. The Production experiment only has real traffic. [`scripts/simulate-hero-test.mjs`](scripts/simulate-hero-test.mjs) sends 400 simulated visitors to a Development experiment to check the pipeline. Both versions share the same rates there, so it has no real winner.
+- Setup: `pnpm install`, then set `FLAGSMITH_SERVER_KEY` (see [Optional server env](#optional-server-env)) and run `pnpm dev`. Visit `/` and clear the `spool_hero` cookie to see the other version.
+
+Results: filled in after the readout on 29 November.
+
 ## Run it
 
 ```bash
