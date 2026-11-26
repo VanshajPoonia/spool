@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Fragment, useRef } from "react";
 import { HoverArrow, StripLink } from "@/components/kit/Kit";
+import type { Variant } from "@/lib/experiment-types";
 import type { YC } from "@/lib/programs";
 import { daysUntil, parseMonthDay } from "@/lib/program-dates";
 import { useNow } from "@/lib/time";
@@ -29,7 +30,7 @@ function NextDeadline({ yc }: { yc: YC | null }) {
   );
 }
 
-export function Hero({ yc }: { yc: YC | null }) {
+export function Hero({ yc, variant }: { yc: YC | null; variant: Variant }) {
   const ref = useRef<HTMLElement>(null);
   useSectionFace(ref, null);
 
@@ -55,10 +56,21 @@ export function Hero({ yc }: { yc: YC | null }) {
             Track your PRs, issues, review requests and mentions across GitHub in one bay, sorted by who owes the next reply.
           </p>
           <div id="hero-actions" className={s.actions}>
-            <StripLink href="#connect">Connect GitHub</StripLink>
-            <StripLink href="/board?demo=1" variant="quiet">
-              Open the sample board
-            </StripLink>
+            {variant === "demo" ? (
+              <>
+                <StripLink href="/board?demo=1">Open the sample board</StripLink>
+                <StripLink href="#connect" variant="quiet">
+                  Connect GitHub
+                </StripLink>
+              </>
+            ) : (
+              <>
+                <StripLink href="#connect">Connect GitHub</StripLink>
+                <StripLink href="/board?demo=1" variant="quiet">
+                  Open the sample board
+                </StripLink>
+              </>
+            )}
           </div>
           <p className={s.guest}>
             No token? <Link href="/board/discover">Browse as a guest</Link>: Find, your plan, GSoC and programs work without one.

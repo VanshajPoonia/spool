@@ -7,6 +7,7 @@ import { RefreshCw, Search } from "lucide-react";
 import { PrintText } from "@/components/print/PrintText";
 import { carrier } from "@/lib/carriers";
 import { ago } from "@/lib/classify";
+import { trackExperiment } from "@/lib/experiment-client";
 import { FACES } from "@/lib/faces";
 import { updateSettings, useAuth, useUsage, windowLeft } from "@/lib/store";
 import { Alerts } from "./Alerts";
@@ -223,6 +224,7 @@ function Body({ children }: { children: ReactNode }) {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  useEffect(() => trackExperiment("board_opened"), []);
   return (
     <BoardProvider>
       <Alerts />

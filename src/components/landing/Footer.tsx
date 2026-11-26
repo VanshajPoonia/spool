@@ -148,6 +148,10 @@ export function Footer({ lines }: { lines: string[] }) {
         GSoC, Y Combinator, Product Hunt and Hacktoberfest data belong to their sources and are linked where shown. Spool isn&rsquo;t
         affiliated with any of them, or with GitHub.
       </p>
+      <p className={s.legal}>
+        This page runs one A/B test with Flagsmith. A random ID in a cookie picks the version you see. Flagsmith gets that ID and two
+        events: you opened a board, you connected a token. Never your token or your GitHub data.
+      </p>
     </footer>
   );
 }

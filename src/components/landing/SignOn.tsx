@@ -7,6 +7,7 @@ import { Eye, EyeOff } from "lucide-react";
 import { HoverArrow } from "@/components/kit/Kit";
 import { PrintText } from "@/components/print/PrintText";
 import { FACES } from "@/lib/faces";
+import { trackExperiment } from "@/lib/experiment-client";
 import { verifyToken } from "@/lib/github";
 import { saveAuth, updateSettings, useAuth } from "@/lib/store";
 import { useSectionFace } from "./mood";
@@ -55,6 +56,7 @@ export function SignOnForm({ onPhase, after = "/board" }: { onPhase?: (p: SignOn
     setError("");
     try {
       const u = await verifyToken(t);
+      trackExperiment("token_connected");
       saveAuth({ token: t, login: u.login, name: u.name, avatar: u.avatar, scopes: u.scopes, savedAt: new Date().toISOString() });
       updateSettings({ demo: false });
       setController(u.login);

@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Moon, Sun, Volume2, VolumeX } from "lucide-react";
 import { PrintText } from "@/components/print/PrintText";
+import type { Variant } from "@/lib/experiment-types";
 import { FACES } from "@/lib/faces";
 import { setPrefs, usePrefs } from "@/lib/prefs";
 import { usePageFace } from "./mood";
 import s from "./nav.module.css";
 
-export function SiteNav() {
+export function SiteNav({ variant }: { variant: Variant }) {
   const { face } = usePageFace();
   const prefs = usePrefs();
   const [scrolled, setScrolled] = useState(false);
@@ -62,10 +63,17 @@ export function SiteNav() {
           <span className="sr-only">Printer sound</span>
         </button>
         <span className={s.divider} aria-hidden="true" />
-        <a href="#connect" className={s.cta}>
-          <span className={s.ctaLong}>Connect GitHub</span>
-          <span className={s.ctaShort}>Connect</span>
-        </a>
+        {variant === "demo" ? (
+          <Link href="/board?demo=1" className={s.cta}>
+            <span className={s.ctaLong}>Sample board</span>
+            <span className={s.ctaShort}>Sample</span>
+          </Link>
+        ) : (
+          <a href="#connect" className={s.cta}>
+            <span className={s.ctaLong}>Connect GitHub</span>
+            <span className={s.ctaShort}>Connect</span>
+          </a>
+        )}
       </div>
     </header>
   );
