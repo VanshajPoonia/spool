@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { assignVariant, isVariant, VARIANT_COOKIE, VISITOR_COOKIE } from "@/lib/experiment";
+import { isRealVisit } from "@/lib/experiment-types";
 
 const THIRTY_DAYS = 60 * 60 * 24 * 30;
 
@@ -8,6 +9,7 @@ const THIRTY_DAYS = 60 * 60 * 24 * 30;
 export async function proxy(request: NextRequest) {
   const known = request.cookies.get(VARIANT_COOKIE)?.value;
   if (isVariant(known)) return NextResponse.rewrite(new URL(`/v/${known}`, request.url));
+  if (!isRealVisit(request.method, request.headers)) return NextResponse.next();
 
   const id = request.cookies.get(VISITOR_COOKIE)?.value ?? crypto.randomUUID();
   const variant = await assignVariant(id);

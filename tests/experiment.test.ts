@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { isRealVisit } from "../src/lib/experiment-types";
+
+const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const headers = (h: Record<string, string>) => new Headers(h);
+
+test("a browser loading the page is a visit", () => {
+  assert.equal(isRealVisit("GET", headers({ "user-agent": CHROME })), true);
+  assert.equal(isRealVisit("GET", headers({ "user-agent": IPHONE })), true);
+});
+
+test("link previews, crawlers and scripts are not visits", () => {
+  for (const ua of [
+    "Twitterbot/1.0",
+    "LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)",
+    "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+    "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+    "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+    "WhatsApp/2.23.20.0",
+    "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36",
+    "curl/8.7.1",
+    "python-requests/2.32.3",
+    "",
+  ]) {
+    assert.equal(isRealVisit("GET", headers({ "user-agent": ua })), false, ua);
+  }
+});
+
+test("prefetches and non-GET requests are not visits", () => {
+  assert.equal(isRealVisit("HEAD", headers({ "user-agent": CHROME })), false);
+  assert.equal(isRealVisit("GET", headers({ "user-agent": CHROME, purpose: "prefetch" })), false);
+  assert.equal(isRealVisit("GET", headers({ "user-agent": CHROME, "sec-purpose": "prefetch;prerender" })), false);
+  assert.equal(isRealVisit("GET", headers({ "user-agent": CHROME, "next-router-prefetch": "1" })), false);
+});
