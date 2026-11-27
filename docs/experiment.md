@@ -32,3 +32,6 @@ Written before any data. Flagsmith experiment 641 on the Spool project.
 3. That chance is 10% or less: A wins the primary metric.
 4. Anything in between: inconclusive. Report lift and credible interval honestly.
 5. Whatever the primary result, check `token_connected`. If B looks worse there (chance B is worse 80% or more), report the trade-off and don't ship B blindly.
+
+**Change during the test** (28 Nov, about 1 AM IST, the variants and metrics are untouched):
+After two days the experiment showed 122 exposures but only 2 board opens. Link previews from X, LinkedIn and Slack fetch the home page without keeping the cookie, so each fetch counted as a new visitor who could never convert. From this change on, bots, scripts, prefetches and non-GET requests get the plain home page and are not enrolled. Exposures before it still include those fetches, so the readout reports board opens as counts as well as rates.
