@@ -8,6 +8,7 @@ Spool is the app. The entry is one A/B test on its landing page, run with Flagsm
 
 - Flagsmith does the work: a multivariate flag `hero_lead` picks the version, two metrics count `board_opened` and `token_connected`, and Experimentation reads the results.
 - Real visitors and simulated visitors are kept apart. The Production experiment only has real traffic. [`scripts/simulate-hero-test.mjs`](scripts/simulate-hero-test.mjs) sends 400 simulated visitors to a Development experiment to check the pipeline. Both versions share the same rates there, so it has no real winner.
+- [`scripts/readout.mjs`](scripts/readout.mjs) pulls the results through the Flagsmith CLI and applies the decision rule, so the readout is one command.
 - Setup: `pnpm install`, then set `FLAGSMITH_SERVER_KEY` (see [Optional server env](#optional-server-env)) and run `pnpm dev`. Visit `/` and clear the `spool_hero` cookie to see the other version.
 
 Results: filled in after the readout on 29 November.
