@@ -11,7 +11,7 @@ Spool is the app. The entry is one A/B test on its landing page, run with Flagsm
 - [`scripts/readout.mjs`](scripts/readout.mjs) pulls the results through the Flagsmith CLI and applies the decision rule, so the readout is one command.
 - Setup: `pnpm install`, then set `FLAGSMITH_SERVER_KEY` (see [Optional server env](#optional-server-env)) and run `pnpm dev`. Visit `/` and clear the `spool_hero` cookie to see the other version.
 
-Results: filled in after the readout on 29 November.
+Results, read once at 4 PM IST on 29 November: 65 visitors saw A and 70 saw B. One in each opened a board (1.5% and 1.4%), and nobody connected a token. That is under 200 per version, so rule 1 applies and no winner is called. B shows no sign of hurting token connects. At a 1.5% board rate it would take about 5,200 visitors per version to detect a 50% lift.
 
 ## Run it
 
