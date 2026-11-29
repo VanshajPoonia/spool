@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isRealVisit } from "../src/lib/experiment-types";
+import { isRealVisit, isVisitorId } from "../src/lib/experiment-types";
 
 const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
@@ -34,4 +34,11 @@ test("prefetches and non-GET requests are not visits", () => {
   assert.equal(isRealVisit("GET", headers({ "user-agent": CHROME, purpose: "prefetch" })), false);
   assert.equal(isRealVisit("GET", headers({ "user-agent": CHROME, "sec-purpose": "prefetch;prerender" })), false);
   assert.equal(isRealVisit("GET", headers({ "user-agent": CHROME, "next-router-prefetch": "1" })), false);
+});
+
+test("only a random UUID counts as a visitor ID", () => {
+  assert.equal(isVisitorId("3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b"), true);
+  for (const bad of [undefined, "", "abc", "sim-1", "x".repeat(5000), "3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b\nx"]) {
+    assert.equal(isVisitorId(bad), false);
+  }
 });

@@ -5,6 +5,13 @@ export function isVariant(v: string | undefined): v is Variant {
   return VARIANTS.includes(v as Variant);
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** True for the random ID Spool hands out. Anything else in the cookie came from the client and is ignored. */
+export function isVisitorId(v: string | undefined): v is string {
+  return !!v && UUID.test(v);
+}
+
 // Link previews, crawlers and scripts never keep the cookie, so each fetch would count as a visitor who can't convert.
 const AUTOMATED = /bot|crawl|spider|preview|facebookexternalhit|whatsapp|embedly|slurp|ia_archiver|headless|lighthouse|curl|wget|python|httpx|go-http|node-fetch|axios|okhttp/i;
 
