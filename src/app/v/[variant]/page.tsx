@@ -3,8 +3,8 @@ import { notFound } from "next/navigation";
 import { LandingPage } from "@/components/landing/LandingPage";
 import { isVariant, VARIANTS } from "@/lib/experiment-types";
 
-// The proxy serves these at "/", so search engines only need the home page.
-export const metadata: Metadata = { robots: { index: false } };
+// The proxy serves these at "/". A noindex here hid the home page from any crawler it took for a person.
+export const metadata: Metadata = { alternates: { canonical: "/" } };
 
 export function generateStaticParams() {
   return VARIANTS.map((variant) => ({ variant }));
