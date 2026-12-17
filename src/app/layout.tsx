@@ -21,7 +21,7 @@ const geistMono = Geist_Mono({
 
 const TITLE = "Spool: the open source manager that knows whose move it is";
 const DESCRIPTION =
-  "Spool puts every PR, issue, review request and mention you have open on GitHub in one bay, sorted by who owes the next reply. Plus GSoC, YC and Product Hunt dates.";
+  "Spool puts every PR, issue, review request and mention you have open on GitHub in one bay, sorted by who owes the next reply. Plus GSoC, YC and launch dates.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE),
