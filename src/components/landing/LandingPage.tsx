@@ -15,6 +15,7 @@ import { Shine } from "@/components/landing/Shine";
 import { SiteNav } from "@/components/landing/SiteNav";
 import { SmoothScroll } from "@/components/landing/SmoothScroll";
 import { Stalled } from "@/components/landing/Stalled";
+import { StructuredData } from "@/components/landing/StructuredData";
 import { Tour } from "@/components/landing/Tour";
 import { discover, getPrograms } from "@/lib/programs";
 import type { Variant } from "@/lib/experiment-types";
@@ -46,6 +47,7 @@ export async function LandingPage({ variant }: { variant: Variant }) {
 
   return (
     <MoodProvider>
+      <StructuredData />
       <SmoothScroll />
       <Shine />
       <SiteNav variant={variant} />
