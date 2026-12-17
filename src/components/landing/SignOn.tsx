@@ -150,7 +150,7 @@ export function SignOnForm({ onPhase, after = "/board" }: { onPhase?: (p: SignOn
       </div>
 
       {/* the sign-on strip: what Spool will hold, printed */}
-      <div className={s.card} aria-label="What signing on does">
+      <div className={s.card} role="group" aria-label="What signing on does">
         <dl className={s.fields}>
           <div>
             <dt>Controller</dt>

@@ -191,7 +191,7 @@ export function Strip({
           {paper}
         </button>
       ) : (
-        <div className={s.paper} data-kind={kind} aria-label={label}>
+        <div className={s.paper} data-kind={kind} role="group" aria-label={label}>
           {paper}
         </div>
       )}
