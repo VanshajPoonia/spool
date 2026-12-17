@@ -1,0 +1,17 @@
+# Spool
+
+> The open source manager that knows whose move it is. Track your PRs, issues, review requests and mentions across GitHub in one bay, sorted by who owes the next reply.
+
+- One list: PRs, issues, review requests and mentions from every repo you touch, wound into one place.
+- Whose move: each thread waits on you or on them.
+- Silence, counted: the days since anyone spoke, with stalled threads at the top.
+- Beyond your threads: fresh repos in the topics you follow, plus GSoC, YC and Product Hunt dates.
+- Read-only toward GitHub. Your token stays in this browser and is sent only to api.github.com. Spool never posts, comments or changes anything on GitHub.
+- The token is optional: without one you can browse as a guest.
+
+## Links
+
+- [Spool](https://spool.vanshajpoonia.com/)
+- [Sample board](https://spool.vanshajpoonia.com/board?demo=1)
+- [Browse as a guest](https://spool.vanshajpoonia.com/board/discover)
+- [Send feedback](https://github.com/VanshajPoonia/spool/issues/new)
