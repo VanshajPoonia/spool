@@ -13,7 +13,7 @@ export function isVisitorId(v: string | undefined): v is string {
 }
 
 // Link previews, crawlers and scripts never keep the cookie, so each fetch would count as a visitor who can't convert.
-const AUTOMATED = /bot|crawl|spider|inspectiontool|googleother|preview|facebookexternalhit|whatsapp|embedly|slurp|ia_archiver|headless|lighthouse|curl|wget|python|httpx|go-http|node-fetch|axios|okhttp/i;
+const AUTOMATED = /bot|crawl|spider|inspectiontool|googleother|preview|facebookexternalhit|whatsapp|embedly|slurp|ia_archiver|headless|lighthouse|curl|wget|python|httpx|go-http|node-fetch|axios|okhttp|claude-user|perplexity-user|mistralai-user/i;
 
 /** True for a person loading the page, false for bots, scripts and prefetches. */
 export function isRealVisit(method: string, headers: { get(name: string): string | null }): boolean {
