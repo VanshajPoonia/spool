@@ -22,9 +22,9 @@ const TOPICS = ["typescript", "rust", "python", "go", "cli", "ai", "devtools", "
 export function Inbound({ initial }: { initial: Discovery }) {
   const ref = useRef<HTMLElement>(null);
   const [topics, setTopics] = useState<string[]>(initial.topics);
-  const topicsKey = [...topics].sort().join(",");
+  const topicsKey = [...topics].sort((a, b) => a.localeCompare(b)).join(",");
   const [res, setRes] = useState<{ key: string; data: Discovery; error: string | null }>({
-    key: [...initial.topics].sort().join(","),
+    key: [...initial.topics].sort((a, b) => a.localeCompare(b)).join(","),
     data: initial,
     error: initial.live ? null : "GitHub search didn't answer this server just now. Pick a topic to retry.",
   });
