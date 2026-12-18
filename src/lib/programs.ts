@@ -146,7 +146,7 @@ export async function getLaunches(): Promise<Launch[]> {
       const url = e.match(/<link rel="alternate" type="text\/html" href="([^"]+)"/)?.[1] ?? "";
       const published = e.match(/<published>([^<]+)<\/published>/)?.[1] ?? "";
       const content = unescapeHtml(e.match(/<content[^>]*>([\s\S]*?)<\/content>/)?.[1] ?? "");
-      const tagline = content.match(/<p>\s*([\s\S]*?)\s*<\/p>/)?.[1]?.replace(/<[^>]+>/g, "").trim() ?? "";
+      const tagline = content.match(/<p>([\s\S]*?)<\/p>/)?.[1]?.replace(/<[^>]+>/g, "").trim() ?? "";
       return { title, tagline, url, published };
     });
   } catch {
@@ -244,7 +244,7 @@ export async function getGsocBrowser(): Promise<GsocBrowser | null> {
       source: httpLink(o.source_code),
       chat: link(o, "chat"),
       mailingList: link(o, "mailingList"),
-      years: [...new Set([...(seen.get(`s:${o.slug}`) ?? []), ...(seen.get(`n:${orgKey(o.name)}`) ?? [])])].sort(),
+      years: [...new Set([...(seen.get(`s:${o.slug}`) ?? []), ...(seen.get(`n:${orgKey(o.name)}`) ?? [])])].sort((a, b) => a.localeCompare(b)),
     });
     const orgs = current.map((o) => full(o, latest));
     // Earlier orgs not in the latest program, each from the last year it took part.
