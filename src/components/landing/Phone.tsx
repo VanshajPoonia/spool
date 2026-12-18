@@ -216,7 +216,7 @@ function TodayScreen() {
         )}
       </Bay>
       <Bay as="div" name="Your move" which="you" count={MINE.length}>
-        <ul className={s.rack}>{MINE.map(strip)}</ul>
+        <ul className={s.rack}>{MINE.map((r, i) => strip(r, i))}</ul>
       </Bay>
       <Bay as="div" name="Their move" which="them" count={THEIRS.length}>
         <ul className={s.rack}>{THEIRS.map((r, i) => strip(r, MINE.length + i))}</ul>
@@ -342,7 +342,7 @@ export function Phone() {
           </p>
         </div>
 
-        <div className={s.steps} role="tablist" aria-label="On a phone" aria-orientation="vertical" onKeyDown={onKey}>
+        <div className={s.steps} role="tablist" tabIndex={-1} aria-label="On a phone" aria-orientation="vertical" onKeyDown={onKey}>
           {STEPS.map((x, i) => (
             <button
               key={x.id}
