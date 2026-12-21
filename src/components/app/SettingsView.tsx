@@ -9,6 +9,7 @@ import { PrintText } from "@/components/print/PrintText";
 import { verifyToken } from "@/lib/github";
 import { setPrefs, usePrefs } from "@/lib/prefs";
 import { FEEDBACK_URL } from "@/lib/site";
+import { accessNote, writeScopes } from "@/lib/token";
 import {
   cacheStore,
   changesStore,
@@ -279,6 +280,8 @@ export function SettingsView() {
     }
   };
 
+  const risky = auth ? writeScopes(auth.scopes) : [];
+
   return (
     <div className={`${p.page} ${s.column}`}>
       <div className={p.head}>
@@ -308,7 +311,7 @@ export function SettingsView() {
                 <strong>@{auth.login}</strong>
                 {auth.name && <span>{auth.name}</span>}
                 <span className={p.muted}>
-                  Token saved {fmtDate(auth.savedAt, true)} · scopes: {auth.scopes.length ? auth.scopes.join(", ") : "none (public data only)"}
+                  Token saved {fmtDate(auth.savedAt, true)} · {accessNote(auth.token, auth.scopes)}
                 </span>
               </div>
             </div>
@@ -320,6 +323,16 @@ export function SettingsView() {
                 and repos, and raises GitHub&rsquo;s allowance from 60 calls an hour to 5,000.
               </p>
             </div>
+          )}
+          {risky.length > 0 && (
+            <p className={p.error}>
+              <strong>This token can do more than read.</strong> Its scopes include {risky.join(", ")}. Anyone who gets hold of it could
+              change things on GitHub as you, and Spool never needs that. Replace it with a read-only token. Then delete the old one on{" "}
+              <a href="https://github.com/settings/tokens" target="_blank" rel="noreferrer">
+                GitHub
+              </a>{" "}
+              if nothing else uses it.
+            </p>
           )}
           {(!auth || replacing) && <TokenForm onDone={() => setReplacing(false)} />}
           {auth && (
