@@ -5,6 +5,7 @@
  */
 
 import { noteUsage, readUsage, windowLeft, type Who } from "./store";
+import { checkNotes, type RawContext } from "./checks";
 import { pickFirstIssues } from "./first-issues";
 import { freeScanQuery, newIssuesQuery, toFollowIssue, type Follow, type FollowIssue, type RawFollowIssue } from "./follow";
 import { summarize, type RawRepoCheck, type RepoCheck } from "./outsider";
@@ -414,15 +415,8 @@ export async function fetchBoard(token: string, login: string, opts: BoardOption
   return snapshot([]);
 }
 
-const NOT_PASSED = new Set(["FAILURE", "ERROR", "TIMED_OUT", "CANCELLED", "ACTION_REQUIRED", "STARTUP_FAILURE"]);
-const RUNNING = new Set(["PENDING", "EXPECTED", "QUEUED", "IN_PROGRESS", "WAITING", "REQUESTED"]);
-
 // GitHub Actions' app id, so only its suites are read: the ones a maintainer may have to approve.
 const ACTIONS_APP_ID = 15368;
-
-type RawContext =
-  | { __typename: "CheckRun"; name: string; conclusion: string | null; status: string; detailsUrl: string | null }
-  | { __typename: "StatusContext"; context: string; state: string; targetUrl: string | null };
 
 type RawDetail = {
   id: string;
@@ -441,17 +435,6 @@ const DETAIL_QUERY = /* GraphQL */ `query Detail($ids: [ID!]!) { nodes(ids: $ids
       ... on CheckRun { name conclusion status detailsUrl }
       ... on StatusContext { context state targetUrl } } } } } } }
 } } }`;
-
-function checkNotes(contexts: RawContext[]): CheckNote[] {
-  return contexts.flatMap((c): CheckNote[] => {
-    const name = c.__typename === "CheckRun" ? c.name : c.context;
-    const st = c.__typename === "CheckRun" ? (c.conclusion ?? c.status) : c.state;
-    const url = c.__typename === "CheckRun" ? c.detailsUrl : c.targetUrl;
-    if (NOT_PASSED.has(st)) return [{ name, state: "fail", url }];
-    if (RUNNING.has(st)) return [{ name, state: "wait", url }];
-    return [];
-  });
-}
 
 /*
  * Branch, review threads, bot reviews and check names for your own open PRs, looked up by id after the searches.
