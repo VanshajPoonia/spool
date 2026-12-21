@@ -53,7 +53,7 @@ export function DiscoverView() {
           // Without a token, searches go through Spool's server, cached for an hour, so they don't spend your own GitHub allowance.
           const langs = interests.filter(isLanguage);
           const [d, fi] = await Promise.all([
-            fetch(`/api/discover?topics=${encodeURIComponent([...interests].slice(0, 4).sort().join(","))}`).then((r) => r.json() as Promise<Discovery>),
+            fetch(`/api/discover?topics=${encodeURIComponent([...interests].slice(0, 4).sort((a, b) => a.localeCompare(b)).join(","))}`).then((r) => r.json() as Promise<Discovery>),
             mode === "sample"
               ? null
               : fetch(`/api/first-issues?langs=${encodeURIComponent((langs.length ? langs : ["typescript", "python"]).slice(0, 3).join(","))}`).then(
