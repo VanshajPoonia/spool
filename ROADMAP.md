@@ -52,6 +52,15 @@ Lives in `components/landing/Pickup.tsx` (the new section after Stalled), `Tour.
 - [x] The Programs section has the app's News panel: program news and Product Hunt behind one switch
 - [x] "The same bay on your phone": a phone drawn at 390 pixels with Today folded to a line, follows on two lines and Search in the top bar. Today folds and the search filters as you type. Send feedback sits under it
 
+### Phase 12: Three moves
+Lives in `app/moves/page.tsx`, `components/moves/`, `lib/public-board.ts` (the searches and thread reads), `lib/moves.ts` (what counts as a move and in what order), `publicBoardStore` in `lib/store.ts` and the form in `Hero.tsx`.
+
+`/moves#name` is not a public profile. Spool stores nothing about anyone and publishes nothing: the browser reads public data from GitHub and keeps the last answer for itself.
+
+- [ ] Step 1: type a GitHub username and get the three open PRs that need you next, with no token
+- [ ] Step 2: under a move that asks about a merge or a reply, say how long outside PRs usually take to merge in that repo
+- [ ] Step 3: a weekday reminder as a calendar file, and what changed since your last visit
+
 ## Waiting on you
 
 - **Launch:** decided 2026-11-18, Spool launches as your own project: your accounts, your byline, and spool.vanshajpoonia.com stays. The six launch posts moved in Postroom from the Spool brand to Personal, rewritten in first person (three for X, three for Instagram). The DEV post on keeping the token in the browser is in `docs/launch/dev-post.md` and the Product Hunt listing in `docs/launch/product-hunt.md`, both under your name. Launch day set on 2026-11-20: Thursday 26 November, with Product Hunt live at 1:31 PM IST. Product Hunt was scheduled for that day on 2026-11-21 (producthunt.com/posts/spool-5). The bracketed lines are filled from real counts (recount them that morning). spool.vanshajpoonia.com went into the Instagram bio links on 2026-11-21, and the captions write the address out too. On 2026-11-21 you said go. The X launch post goes out through Postroom's poster at 9 PM IST on 26 November and the X thread at 9 PM on 27 November, both with the Product Hunt link. The three Instagram posts are scheduled on Instagram itself for 9 PM on 26, 27 and 28 November. The DEV post waits until DEV is signed in again.

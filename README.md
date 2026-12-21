@@ -60,6 +60,7 @@ Six tabs: Bay, Plan, Find, Repos, Programs, Settings. Find holds Discover and Fo
 | Route | What it does |
 | --- | --- |
 | `/` | Landing page: a live sample bay in the hero, a 3D airfield where sample PRs hold in review and land on main when they merge, a strip printed field by field as you scroll, a sample day you can scrub and open strip by strip, the stalled limit, a free issue followed, checked, claimed and counted in the logbook, callsigns, live repo discovery, the live GSoC/YC/Hacktoberfest schedule beside program news and Product Hunt, the GSoC season drawn as you scroll with a filterable list of this year's organisations, the app on a phone with the feedback link, the sign-on form |
+| `/moves` | Type a GitHub username and get the three open PRs on other people's repos that need you next, each with an instruction and a reason. No token and no account. The name sits after the `#` in the address, which browsers never send to a server |
 | `/board` | A Today strip (dates coming up in the next 14 days, and what changed since you last looked until you mark it handled; folds to one line), then Your move, Their move, Claims, Watching, Snoozed and Landed. Filter holds type and goal. Pin, snooze, priorities, notes, detail drawer with the GitHub timeline |
 | `/board/repos` | Your logbook (merged PRs per month, repos, first and latest merge, a weekly streak, a downloadable card of your year), then every repo you've contributed to: opened, merged, closed, merge rate, median time to merge, your own repos |
 | `/board/repos/[owner]/[name]` | Can an outsider land work here? (any repo), then your timetable in it |
@@ -136,6 +137,7 @@ Every repo page starts with a report read from public data in one request (`fetc
 ## Data sources
 
 - GitHub GraphQL and REST, from the browser with your token (`src/lib/github.ts`). Three requests load the board in parallel, nine searches in all, one of them for discussions. Your open PRs are read 40 at a time, up to 200. Then lookups by id read your own open PRs' branch state, review threads, bot reviews, workflow approvals and check names, and for issues you're involved in, your ask, your assignment and PRs that reference them. It's kept apart because searching your PRs alone uses about 8 of the 10 seconds GitHub allows a request.
+- Three moves (`/moves`): public REST from the browser with no token. Four searches, then timeline reads for at most 12 threads a visit because a guest gets 60 calls an hour (`src/lib/public-board.ts`, ordered by `src/lib/moves.ts`). A thread that wasn't read is never called your move or theirs.
 - GSoC: `summerofcode.withgoogle.com/api/program/` and `/api/program/<year>/organizations/`
 - YC: the batch and deadline fields on `ycombinator.com/apply`
 - Product Hunt: `producthunt.com/feed` (Atom)
