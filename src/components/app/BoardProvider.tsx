@@ -25,6 +25,8 @@ type Ctx = {
   pending: string[];
   /** searches GitHub didn't answer on this load */
   missing: Source[];
+  /** searches with more results than the board read */
+  more: RawBoard["more"];
   now: number;
   refresh: () => void;
   history: History | null;
@@ -108,7 +110,8 @@ export function BoardProvider({ children }: { children: ReactNode }) {
         // A partial first load must not become the baseline.
         if (!b.missing || previous) {
           const { staleDays } = readSettings();
-          recordBoard(login, staleDays, b.nodes.map((n) => classify(n, login, staleDays, Date.parse(b.fetchedAt))));
+          const found = b.nodes.map((n) => classify(n, login, staleDays, Date.parse(b.fetchedAt)));
+          recordBoard(login, staleDays, found, Object.keys(b.more ?? {}) as Source[]);
           // First ever load: treat everything already there as seen.
           if (Object.keys(readMeta().seen).length === 0) {
             markSeen(b.nodes.map((n) => ({ id: n.id, at: new Date().toISOString() })));
@@ -214,6 +217,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     rate: raw?.rate ?? null,
     pending: loading ? (raw?.pending ?? []) : [],
     missing: raw?.missing ?? [],
+    more: raw?.more,
     now,
     refresh: () => (mode === "sample" ? setRaw(sampleBoard()) : bump()),
     history,

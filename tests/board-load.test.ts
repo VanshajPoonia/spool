@@ -20,7 +20,7 @@ const thread = (num: number, kind: "PullRequest" | "Issue" = "PullRequest"): Raw
   labels: { nodes: [] },
 });
 
-type Vars = Partial<Record<Source, string>> & { ids?: string[] };
+type Vars = Partial<Record<Source, string>> & { ids?: string[]; after?: string };
 type Answer = { status?: number; data?: Record<string, unknown> };
 const rateLimit = { remaining: 4999, limit: 5000, resetAt: "2026-11-16T13:00:00Z", cost: 1 };
 
@@ -72,4 +72,41 @@ test("a null result among the others drops only itself", async () => {
   fakeGitHub((v) => searches(v, { ...FOUND, mine: [thread(1), null, thread(2)] }));
   const board = await fetchBoard("t", ME);
   assert.deepEqual(ids(board), ALL);
+});
+
+/* GitHub with `total` open PRs of yours, read 40 to a page. */
+function manyPrs(total: number, { laterPagesFail = false } = {}) {
+  const all = Array.from({ length: total }, (_, i) => thread(i + 1));
+  const page = (from: number) => ({ issueCount: total, pageInfo: { hasNextPage: from + 40 < total, endCursor: String(from + 40) }, nodes: all.slice(from, from + 40) });
+  fakeGitHub((v) => {
+    if (v.after) return laterPagesFail ? { status: 500 } : { data: { mine: page(Number(v.after)), rateLimit } };
+    const a = searches(v, {});
+    return v.mine ? { data: { ...a.data, mine: page(0) } } : a;
+  });
+  return all;
+}
+
+test("reads every page of your open PRs", async () => {
+  manyPrs(60);
+  const board = await fetchBoard("t", ME);
+  assert.equal(board.nodes.length, 60);
+  assert.equal(board.missing, undefined);
+  assert.equal(board.more, undefined);
+});
+
+test("a later page that fails keeps the rest of your PRs as last seen", async () => {
+  const all = manyPrs(60, { laterPagesFail: true });
+  const nodes = all.map((n) => ({ ...n, sources: ["mine" as const] }));
+  const previous = { login: ME, fetchedAt: "2026-11-16T12:00:00Z", rate: rateLimit, nodes };
+  const board = await fetchBoard("t", ME, { previous });
+  assert.equal(board.nodes.length, 60);
+  assert.deepEqual(board.missing, ["mine"]);
+  assert.equal(board.more, undefined);
+});
+
+test("stops at five pages and says how many there are", async () => {
+  manyPrs(230);
+  const board = await fetchBoard("t", ME);
+  assert.equal(board.nodes.length, 200);
+  assert.deepEqual(board.more, { mine: { shown: 200, total: 230 } });
 });

@@ -234,14 +234,25 @@ function groupQuery(group: Source[]) {
     .map((g) =>
       g === "discussions"
         ? `${g}: search(query: $${g}, type: DISCUSSION, first: ${SIZES[g]}) { discussionCount nodes { ...DSF } }`
-        : `${g}: search(query: $${g}, type: ISSUE, first: ${SIZES[g]}) { issueCount nodes { ...PRF ...ISF } }`,
+        : `${g}: search(query: $${g}, type: ISSUE, first: ${SIZES[g]}) { issueCount ${g === "mine" ? "pageInfo { hasNextPage endCursor } " : ""}nodes { ...PRF ...ISF } }`,
     )
     .join("\n  ");
   const fragments = group.includes("discussions") ? FRAGMENTS + DISCUSSION_FRAGMENT : FRAGMENTS;
   return `${fragments}\nquery Board(${vars}) {\n  ${body}\n  rateLimit { remaining limit resetAt cost }\n}`;
 }
 
-type SearchBlock = { nodes: (RawNode | RawDiscussion | Record<string, never> | null)[] };
+// Your own PRs are read page by page. A page can take about 8 seconds, so they stop at 200.
+const MINE_PAGES = 5;
+const MINE_PAGE_QUERY = `${FRAGMENTS}\nquery Mine($q: String!, $after: String) {
+  mine: search(query: $q, type: ISSUE, first: ${SIZES.mine}, after: $after) { issueCount pageInfo { hasNextPage endCursor } nodes { ...PRF ...ISF } }
+  rateLimit { remaining limit resetAt cost }
+}`;
+
+type SearchBlock = {
+  issueCount?: number;
+  pageInfo?: { hasNextPage: boolean; endCursor: string | null };
+  nodes: (RawNode | RawDiscussion | Record<string, never> | null)[];
+};
 type Rate = { remaining: number; limit: number; resetAt: string; cost: number };
 
 export type RawBoard = {
@@ -251,6 +262,8 @@ export type RawBoard = {
   rate: { remaining: number; limit: number; resetAt: string };
   /** searches that failed on this load; the board shows what did arrive */
   missing?: Source[];
+  /** searches GitHub has more results for than were read */
+  more?: Partial<Record<Source, { shown: number; total: number }>>;
   /** on a first load, what's still on its way, in words */
   pending?: string[];
 };
@@ -282,7 +295,8 @@ export async function fetchBoard(token: string, login: string, opts: BoardOption
   const since = new Date(Date.now() - 21 * 86400000).toISOString().slice(0, 10);
   const L = login;
   const q: Record<Source, string> = {
-    mine: `is:pr is:open author:${L} archived:false sort:updated-desc`,
+    // By creation date, so a PR doesn't move between pages while they're read.
+    mine: `is:pr is:open author:${L} archived:false sort:created-desc`,
     myIssues: `is:issue is:open author:${L} archived:false sort:updated-desc`,
     review: `is:pr is:open review-requested:${L} archived:false sort:updated-desc`,
     assigned: `is:open assignee:${L} archived:false sort:updated-desc`,
@@ -297,14 +311,34 @@ export async function fetchBoard(token: string, login: string, opts: BoardOption
   let rate: Rate | null = null;
   const missing: Source[] = [];
   const pending = new Set(GROUP_WORDS);
+  const counts: NonNullable<RawBoard["more"]> = {};
+  const keepRate = (r: Rate | undefined) => {
+    if (r && (!rate || r.remaining < rate.remaining)) rate = r;
+  };
+  const add = (src: Source, block: SearchBlock) => {
+    const count = (counts[src] ??= { shown: 0, total: 0 });
+    count.shown += block.nodes.length;
+    count.total = block.issueCount ?? 0;
+    for (const n of block.nodes) {
+      if (!n || !("id" in n) || !n.id) continue;
+      if (n.__typename === "Discussion" && (n as RawDiscussion).repository.isArchived) continue;
+      const node = n.__typename === "Discussion" ? fromDiscussion(n as RawDiscussion) : (n as RawNode);
+      const existing = byId.get(node.id);
+      if (!existing) byId.set(node.id, { ...node, sources: [src] });
+      else if (!existing.sources.includes(src)) existing.sources.push(src);
+    }
+  };
   const snapshot = (still: string[]): RawBoard => {
     const rl = rate as Rate | null;
+    // A failed search is left out, since its threads come from the last board.
+    const capped = still.length ? [] : Object.entries(counts).filter(([src, c]) => c.total > c.shown && !missing.includes(src as Source));
     return {
       login,
       fetchedAt: new Date().toISOString(),
       nodes: [...byId.values()],
       rate: rl ? { remaining: rl.remaining, limit: rl.limit, resetAt: rl.resetAt } : { remaining: 0, limit: 0, resetAt: new Date().toISOString() },
       missing: missing.length ? [...missing] : undefined,
+      more: capped.length ? Object.fromEntries(capped) : undefined,
       pending: still.length ? still : undefined,
     };
   };
@@ -313,29 +347,33 @@ export async function fetchBoard(token: string, login: string, opts: BoardOption
   const results = await Promise.allSettled(
     GROUPS.map((group, i) =>
       withRetry(() =>
-        gql<Partial<Record<Source, SearchBlock>> & { rateLimit: Rate }>(
+        gql<Partial<Record<Source, SearchBlock>> & { rateLimit?: Rate }>(
           token,
           groupQuery(group),
           Object.fromEntries(group.map((g) => [g, q[g]])),
         ),
       )
-        .then((data) => {
-          if (data.rateLimit && (!rate || data.rateLimit.remaining < rate.remaining)) rate = data.rateLimit;
+        .then(async (data) => {
+          keepRate(data.rateLimit);
           for (const src of group) {
             const block = data[src];
             // GitHub can answer 200 with one search null and an error beside it.
-            if (!block) {
-              missing.push(src);
-              continue;
+            if (!block) missing.push(src);
+            else add(src, block);
+          }
+          let page = group.includes("mine") ? data.mine?.pageInfo : undefined;
+          // A first visit shouldn't wait for every page.
+          if (page?.hasNextPage && opts.onPartial && byId.size) opts.onPartial(snapshot([...pending, "PR details and claims"]));
+          for (let i = 1; i < MINE_PAGES && page?.hasNextPage; i++) {
+            const after: string | null = page.endCursor;
+            const next = await withRetry(() => gql<{ mine: SearchBlock | null; rateLimit?: Rate }>(token, MINE_PAGE_QUERY, { q: q.mine, after })).catch(() => null);
+            if (!next?.mine) {
+              missing.push("mine");
+              break;
             }
-            for (const n of block.nodes) {
-              if (!n || !("id" in n) || !n.id) continue;
-              if (n.__typename === "Discussion" && (n as RawDiscussion).repository.isArchived) continue;
-              const node = n.__typename === "Discussion" ? fromDiscussion(n as RawDiscussion) : (n as RawNode);
-              const existing = byId.get(node.id);
-              if (existing) existing.sources.push(src);
-              else byId.set(node.id, { ...node, sources: [src] });
-            }
+            keepRate(next.rateLimit);
+            add("mine", next.mine);
+            page = next.mine.pageInfo;
           }
         }, (e) => {
           missing.push(...group);

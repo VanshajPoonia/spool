@@ -7,7 +7,7 @@ import { PrintText } from "@/components/print/PrintText";
 import { carrier } from "@/lib/carriers";
 import type { Thread } from "@/lib/classify";
 import { FACES } from "@/lib/faces";
-import { SOURCE_WORDS } from "@/lib/github";
+import { SOURCE_WORDS, type Source } from "@/lib/github";
 import { GOALS, ownerOf, sampleOrgs, type Goal } from "@/lib/orgs";
 import { openPrsByOwner } from "@/lib/outsider";
 import { prioRank, threadKey, type Prio } from "@/lib/plan";
@@ -28,6 +28,9 @@ const KINDS: [Kind, string][] = [
   ["discussion", "Discussions"],
 ];
 type Only = "delayed" | "new" | null;
+
+// "of your 90 issues" reads better than "of 90 your issues".
+const ofTotal = (total: number, words: string) => (words.startsWith("your ") ? `of your ${total} ${words.slice(5)}` : `of ${total} ${words}`);
 
 function Loader() {
   const [i, setI] = useState(0);
@@ -181,7 +184,7 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 export function BoardView() {
-  const { threads, fresh, loading, error, mode, now, refresh, seeAll, see, fetchedAt, codeFor, login, pending, missing } = useBoard();
+  const { threads, fresh, loading, error, mode, now, refresh, seeAll, see, fetchedAt, codeFor, login, pending, missing, more } = useBoard();
   const meta = useMeta();
   const settings = useSettings();
   const planSt = planStoreFor(mode === "sample");
@@ -532,6 +535,11 @@ export function BoardView() {
               render={row}
             />
           </div>
+          {more && (
+            <p className={s.note}>
+              Showing the latest {Object.entries(more).map(([src, c]) => `${c.shown} ${ofTotal(c.total, SOURCE_WORDS[src as Source])}`).join(", ")}.
+            </p>
+          )}
           {mode === "live" && threads.length === 0 && !loading && !error && (
             <p className={s.note}>GitHub returned no open threads for your account. Open a PR or comment somewhere and it will land here.</p>
           )}
