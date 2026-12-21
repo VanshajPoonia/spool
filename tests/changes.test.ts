@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { diffBoards, snapOf } from "../src/lib/changes";
+import { diffBoards, snapOf, wholeEnough } from "../src/lib/changes";
 import { classify } from "../src/lib/classify";
 import { SAMPLE_LOGIN, sampleBoard } from "../src/lib/sample-board";
 
@@ -57,4 +57,13 @@ test("your older PRs aren't news the first time the board reads them all", () =>
   const old = Object.fromEntries(Object.entries(before).map(([id, s]) => [id, { ...s, sources: undefined }]));
   assert.deepEqual(diffBoards(old, after, SAMPLE_LOGIN, "x", {}).map((c) => c.num), [99]);
   assert.deepEqual(diffBoards(before, after, SAMPLE_LOGIN, "x", {}).map((c) => c.num), [12, 99]);
+});
+
+test("a board with a failed search only counts next to a full one", () => {
+  const full = Object.fromEntries(cls(sampleBoard(NOW).nodes).map((t) => [t.id, snapOf(t)]));
+  const old = Object.fromEntries(Object.entries(full).map(([id, s]) => [id, { ...s, sources: undefined }]));
+  assert.equal(wholeEnough(undefined, null), true);
+  assert.equal(wholeEnough(["mine"], null), false);
+  assert.equal(wholeEnough(["mine"], old), false);
+  assert.equal(wholeEnough(["mine"], full), true);
 });

@@ -2,10 +2,11 @@
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { assignCodes } from "@/lib/carriers";
+import { wholeEnough } from "@/lib/changes";
 import { classify, type Thread } from "@/lib/classify";
 import { fetchBoard, fetchHistory, GitHubError, type History, type RawBoard, type Source } from "@/lib/github";
 import { SAMPLE_LOGIN, sampleBoard, sampleHistory } from "@/lib/sample-board";
-import { cacheStore, markSeen, readMeta, readSettings, recordBoard, updateSettings, useAuth, useMeta, useSettings } from "@/lib/store";
+import { cacheStore, changesStore, markSeen, readMeta, readSettings, recordBoard, updateSettings, useAuth, useMeta, useSettings } from "@/lib/store";
 import { useHydrated, useNow } from "@/lib/time";
 
 /** live: your token. sample: invented board. guest: no token, public data only. none: before the browser store is read. */
@@ -107,8 +108,9 @@ export function BoardProvider({ children }: { children: ReactNode }) {
         setRaw(b);
         setError(null);
         cacheStore.write({ board: b, at: b.fetchedAt, login });
-        // A partial first load must not become the baseline.
-        if (!b.missing || previous) {
+        // A partial load must not become the first baseline, or the rest would arrive as news.
+        const seen = changesStore.read();
+        if (wholeEnough(b.missing, previous && seen.login === login ? seen.baseline : null)) {
           const { staleDays } = readSettings();
           const found = b.nodes.map((n) => classify(n, login, staleDays, Date.parse(b.fetchedAt)));
           recordBoard(login, staleDays, found, Object.keys(b.more ?? {}) as Source[]);

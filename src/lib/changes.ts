@@ -53,6 +53,11 @@ function changeOf(was: Snap | undefined, now: Snap, me: string): Pick<Change, "k
   return null;
 }
 
+/** A board with a failed search only counts when the last full one could fill its gaps. */
+export function wholeEnough(missing: Source[] | undefined, baseline: Record<string, Snap> | null) {
+  return !missing || (!!baseline && Object.values(baseline).every((s) => s.sources));
+}
+
 /** Compare a fresh board with the last one seen; `pending` is what you haven't handled yet, `capped` the searches not read to the end. */
 export function diffBoards(before: Record<string, Snap>, after: Thread[], me: string, at: string, pending: Record<string, Change>, capped: Source[] = []) {
   const meL = me.toLowerCase();
