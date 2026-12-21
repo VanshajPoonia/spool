@@ -33,7 +33,7 @@ type RawPr = {
   author: Actor;
   comments: { nodes: { createdAt: string; author: Actor }[] };
   reviews: { nodes: { submittedAt: string | null; author: Actor }[] };
-  commits: { nodes: { commit: { statusCheckRollup: { contexts: { nodes: { name?: string; context?: string }[] } } | null } }[] };
+  commits: { nodes: { commit: { statusCheckRollup: { contexts: { nodes: ({ name?: string; context?: string } | null)[] } } | null } }[] };
 };
 export type RawRepoCheck = {
   repository: {
@@ -109,7 +109,7 @@ export function summarize(raw: RawRepoCheck, at: string): RepoCheck | null {
     else unanswered++;
   }
 
-  const checks = prs.flatMap((pr) => pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts.nodes ?? []).map((c) => c.name ?? c.context ?? "");
+  const checks = prs.flatMap((pr) => pr.commits.nodes[0]?.commit.statusCheckRollup?.contexts.nodes ?? []).map((c) => c?.name ?? c?.context ?? "");
   const aiFile = r.ai1?.text ? "AI_POLICY.md" : r.ai2?.text ? ".github/AI_POLICY.md" : null;
 
   return {

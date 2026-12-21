@@ -74,3 +74,10 @@ test("open PRs per org leave out your own account", () => {
   assert.equal(m.get("openwisp"), 2);
   assert.equal(m.has("me"), false);
 });
+
+test("a report still loads when some checks can't be read", () => {
+  const pr = raw.closed.nodes[0] as Extract<(typeof raw.closed.nodes)[number], { createdAt: string }>;
+  const nodes = [null, { name: "DCO" }];
+  const closed = { nodes: [{ ...pr, commits: { nodes: [{ commit: { statusCheckRollup: { contexts: { nodes } } } }] } }] };
+  assert.deepEqual(summarize({ ...raw, closed }, h(0))!.sign, { cla: false, dco: true });
+});

@@ -423,7 +423,7 @@ type RawDetail = {
   mergeable: PrDetail["mergeable"];
   reviews: { nodes: PrDetail["reviews"] };
   reviewThreads: { nodes: { isResolved: boolean; isOutdated: boolean; comments: { nodes: { author: Actor }[] } }[] };
-  commits: { nodes: { commit: { checkSuites: { nodes: { conclusion: string | null }[] }; statusCheckRollup: { contexts: { nodes: RawContext[] } } | null } }[] };
+  commits: { nodes: { commit: { checkSuites: { nodes: ({ conclusion: string | null } | null)[] } | null; statusCheckRollup: { contexts: { nodes: (RawContext | null)[] } } | null } }[] };
 };
 
 const DETAIL_QUERY = /* GraphQL */ `query Detail($ids: [ID!]!) { nodes(ids: $ids) { ... on PullRequest { id mergeable
@@ -457,7 +457,7 @@ async function addPrDetail(token: string, login: string, byId: Map<string, RawNo
         mergeable: d.mergeable,
         reviews: d.reviews.nodes,
         threads: d.reviewThreads.nodes.map((t) => ({ isResolved: t.isResolved, isOutdated: t.isOutdated, lastAuthor: t.comments.nodes[0]?.author ?? null })),
-        ciApproval: (commit?.checkSuites.nodes ?? []).some((c) => c.conclusion === "ACTION_REQUIRED"),
+        ciApproval: (commit?.checkSuites?.nodes ?? []).some((c) => c?.conclusion === "ACTION_REQUIRED"),
         checks: checkNotes(commit?.statusCheckRollup?.contexts.nodes ?? []),
       };
     }
