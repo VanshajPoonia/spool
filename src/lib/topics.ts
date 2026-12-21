@@ -1,0 +1,17 @@
+/*
+ * The languages and topics Spool's own server will search GitHub for. The pickers read the same lists,
+ * so a chip can't offer something the server refuses.
+ */
+const LANGUAGE_LIST = ["rust", "typescript", "python", "go", "javascript", "zig", "kotlin", "swift", "c", "c++", "cpp", "java", "ruby", "elixir", "php", "dart", "scala", "haskell", "ocaml"];
+export const LANDING_TOPICS = ["typescript", "rust", "python", "go", "cli", "ai", "devtools", "database", "react", "wasm"];
+export const SUGGESTED_TOPICS = ["typescript", "rust", "python", "go", "cli", "devtools", "ai", "database", "react", "wasm", "kubernetes", "compilers", "security", "accessibility", "observability"];
+
+export const LANGUAGES: ReadonlySet<string> = new Set(LANGUAGE_LIST);
+export const SERVER_TOPICS: ReadonlySet<string> = new Set([...LANGUAGE_LIST, ...LANDING_TOPICS, ...SUGGESTED_TOPICS]);
+
+export const isLanguage = (t: string) => LANGUAGES.has(t.toLowerCase());
+
+export function topicQualifier(topic: string) {
+  const t = topic.toLowerCase().trim();
+  return isLanguage(t) ? `language:${t}` : `topic:${t}`;
+}

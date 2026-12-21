@@ -3,9 +3,8 @@
 import { FormEvent, useState } from "react";
 import { Plus, X } from "lucide-react";
 import { updateSettings, useSettings } from "@/lib/store";
+import { SUGGESTED_TOPICS } from "@/lib/topics";
 import s from "./interests.module.css";
-
-const SUGGEST = ["typescript", "rust", "python", "go", "cli", "devtools", "ai", "database", "react", "wasm", "kubernetes", "compilers", "security", "accessibility", "observability"];
 
 export function Interests({ compact = false }: { compact?: boolean }) {
   const { interests } = useSettings();
@@ -23,7 +22,7 @@ export function Interests({ compact = false }: { compact?: boolean }) {
     setDraft("");
   };
 
-  const suggestions = SUGGEST.filter((x) => !interests.includes(x)).slice(0, compact ? 6 : 10);
+  const suggestions = SUGGESTED_TOPICS.filter((x) => !interests.includes(x)).slice(0, compact ? 6 : 10);
 
   return (
     <div className={s.wrap}>

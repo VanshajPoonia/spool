@@ -3,6 +3,7 @@ import { cacheLife } from "next/cache";
 import { feedPosts, parseLfxTimeline, unescapeHtml, type LfxMilestone, type NewsPost } from "./feeds";
 import type { FirstIssue } from "./github";
 import { pickFirstIssues } from "./first-issues";
+import { topicQualifier } from "./topics";
 
 /*
  * Public program feeds, read on the server and cached.
@@ -417,13 +418,6 @@ export type FoundRepo = {
   url: string;
   topics: string[];
 };
-
-const LANGS = new Set(["rust", "typescript", "python", "go", "javascript", "zig", "kotlin", "swift", "c", "cpp", "java", "ruby", "elixir"]);
-
-export function topicQualifier(topic: string) {
-  const t = topic.toLowerCase().trim();
-  return LANGS.has(t) ? `language:${t}` : `topic:${t}`;
-}
 
 type RepoNode = {
   nameWithOwner: string;

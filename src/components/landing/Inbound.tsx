@@ -9,6 +9,7 @@ import { FACES } from "@/lib/faces";
 import { compactStars } from "@/lib/format";
 import type { Discovery } from "@/lib/programs";
 import { fmtDate } from "@/lib/time";
+import { LANDING_TOPICS } from "@/lib/topics";
 import { LiveTag } from "./LiveTag";
 import { useSectionFace } from "./mood";
 import { SectionHead } from "./SectionHead";
@@ -17,7 +18,6 @@ import s from "./inbound.module.css";
 
 const SHOWN = 6;
 const MAX_TOPICS = 3;
-const TOPICS = ["typescript", "rust", "python", "go", "cli", "ai", "devtools", "database", "react", "wasm"];
 
 export function Inbound({ initial }: { initial: Discovery }) {
   const ref = useRef<HTMLElement>(null);
@@ -70,7 +70,7 @@ export function Inbound({ initial }: { initial: Discovery }) {
           </span>
         </p>
         <div className={s.topics} role="group" aria-labelledby="inbound-topics">
-          {TOPICS.map((t) => {
+          {LANDING_TOPICS.map((t) => {
             const on = topics.includes(t);
             const locked = on && topics.length === 1;
             const blocked = !on && full;

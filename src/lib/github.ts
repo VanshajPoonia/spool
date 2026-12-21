@@ -9,6 +9,7 @@ import { checkNotes, type RawContext } from "./checks";
 import { pickFirstIssues } from "./first-issues";
 import { freeScanQuery, newIssuesQuery, toFollowIssue, type Follow, type FollowIssue, type RawFollowIssue } from "./follow";
 import { summarize, type RawRepoCheck, type RepoCheck } from "./outsider";
+import { isLanguage, topicQualifier } from "./topics";
 import type { LogPr } from "./logbook";
 import { ASKS, type WatchedIssue } from "./watch";
 
@@ -615,12 +616,6 @@ export type FirstIssue = {
   repository: { nameWithOwner: string; stargazerCount: number; primaryLanguage: { name: string } | null };
 };
 
-const LANGS = new Set(["rust", "typescript", "python", "go", "javascript", "zig", "kotlin", "swift", "c", "c++", "java", "ruby", "elixir", "php", "dart", "scala", "haskell", "ocaml"]);
-
-export function isLanguage(t: string) {
-  return LANGS.has(t.toLowerCase());
-}
-
 export async function fetchDiscovery(token: string, interests: string[]) {
   const since = new Date(Date.now() - 150 * 86400000).toISOString().slice(0, 10);
   const issueSince = new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10);
@@ -629,7 +624,7 @@ export async function fetchDiscovery(token: string, interests: string[]) {
   const parts: string[] = [];
   const vars: Record<string, string> = {};
   picked.forEach((t, i) => {
-    vars[`r${i}`] = `${isLanguage(t) ? `language:${t}` : `topic:${t}`} created:>${since} stars:>20 archived:false sort:stars-desc`;
+    vars[`r${i}`] = `${topicQualifier(t)} created:>${since} stars:>20 archived:false sort:stars-desc`;
     parts.push(`r${i}: search(query: $r${i}, type: REPOSITORY, first: 8) { nodes { ... on Repository { nameWithOwner description url stargazerCount createdAt primaryLanguage { name color } repositoryTopics(first: 6) { nodes { topic { name } } } } } }`);
   });
   const issueLangs = langs.length ? langs : ["typescript", "python"];
