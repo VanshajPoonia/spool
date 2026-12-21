@@ -203,7 +203,7 @@ export function FollowingView() {
             >
               <label className={p.field}>
                 <span className="sr-only">Why skip it</span>
-                <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why skip it? It won't come back." onKeyDown={(e) => e.key === "Escape" && setSkipping(null)} />
+                <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Why skip it? It won't come back." onKeyDown={(e) => e.key === "Escape" && setSkipping(null)} />
               </label>
               <button type="submit" className={p.btn}>
                 Skip
