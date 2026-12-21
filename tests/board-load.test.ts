@@ -68,6 +68,24 @@ test("a search GitHub returns as null is missing, not empty", async () => {
   assert.deepEqual(board.missing, ["mine"]);
 });
 
+test("a thread keeps the search that failed among its sources", async () => {
+  const both = { review: [thread(4)], commented: [thread(4)] };
+  fakeGitHub((v) => searches(v, both));
+  const previous = await fetchBoard("t", ME);
+  assert.deepEqual(previous.nodes[0].sources.toSorted(), ["commented", "review"]);
+  fakeGitHub((v) => {
+    const a = searches(v, both);
+    return v.review ? { data: { ...a.data, review: null } } : a;
+  });
+  const board = await fetchBoard("t", ME, { previous });
+  assert.deepEqual(board.nodes[0].sources.toSorted(), ["commented", "review"]);
+  fakeGitHub((v) => {
+    const a = searches(v, {});
+    return v.review ? { data: { ...a.data, review: null } } : a;
+  });
+  assert.deepEqual((await fetchBoard("t", ME, { previous: board })).nodes[0].sources, ["review"]);
+});
+
 test("a null result among the others drops only itself", async () => {
   fakeGitHub((v) => searches(v, { ...FOUND, mine: [thread(1), null, thread(2)] }));
   const board = await fetchBoard("t", ME);

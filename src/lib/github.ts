@@ -391,7 +391,11 @@ export async function fetchBoard(token: string, login: string, opts: BoardOption
   // A search that failed says nothing about its threads, so keep them as last seen.
   if (missing.length) {
     for (const n of opts.previous?.nodes ?? []) {
-      if (!byId.has(n.id) && n.sources.some((x) => missing.includes(x))) byId.set(n.id, n);
+      const kept = n.sources.filter((x) => missing.includes(x));
+      if (!kept.length) continue;
+      const found = byId.get(n.id);
+      if (found) found.sources = [...new Set([...found.sources, ...kept])];
+      else byId.set(n.id, { ...n, sources: kept });
     }
     if (!byId.size) throw new GitHubError("GitHub only answered part of the request. Try again in a minute.");
   }
