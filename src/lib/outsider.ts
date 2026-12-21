@@ -91,9 +91,9 @@ export function summarize(raw: RawRepoCheck, at: string): RepoCheck | null {
   const contributing = r.c1?.text ? "CONTRIBUTING.md" : r.c2?.text ? ".github/CONTRIBUTING.md" : r.c3?.text ? "docs/CONTRIBUTING.md" : null;
   const contribText = r.c1?.text ?? r.c2?.text ?? r.c3?.text ?? null;
 
-  const merged = raw.merged.nodes.filter((n): n is { title: string; authorAssociation: string; author: Actor } => "authorAssociation" in n);
+  const merged = raw.merged.nodes.filter((n): n is { title: string; authorAssociation: string; author: Actor } => !!n && "authorAssociation" in n);
   const outsideMerged = merged.filter((n) => outside(n.authorAssociation, n.author, n.title));
-  const prs = raw.closed.nodes.filter((n): n is RawPr => "createdAt" in n);
+  const prs = raw.closed.nodes.filter((n): n is RawPr => !!n && "createdAt" in n);
 
   const hours: number[] = [];
   let unanswered = 0;

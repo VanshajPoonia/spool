@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fetchBoard, type RawNode, type Source } from "../src/lib/github";
+import { fetchBoard, fetchTopicPublic, type RawNode, type Source } from "../src/lib/github";
 
 const ME = "octo";
 
@@ -127,4 +127,33 @@ test("stops at five pages and says how many there are", async () => {
   const board = await fetchBoard("t", ME);
   assert.equal(board.nodes.length, 200);
   assert.deepEqual(board.more, { mine: { shown: 200, total: 230 } });
+});
+
+test("details this token can't read don't stop the board", async () => {
+  const pr = { id: "PullRequest-1", mergeable: "UNKNOWN", reviews: { nodes: [] }, reviewThreads: { nodes: [] }, commits: { nodes: [{ commit: { checkSuites: null, statusCheckRollup: { contexts: { nodes: [null] } } } }] } };
+  const issue = { id: "Issue-3", comments: { nodes: [] }, timelineItems: { nodes: [null] } };
+  globalThis.fetch = async (_url, init) => {
+    const { query, variables } = JSON.parse(String(init?.body)) as { query: string; variables: Vars };
+    const found = { mine: [thread(1)], commented: [{ ...thread(3, "Issue"), author: { login: "someone" } }] };
+    const data = variables.ids ? { nodes: [query.includes("IssueDetail") ? issue : pr] } : searches(variables, found).data;
+    return new Response(JSON.stringify({ data }));
+  };
+  const board = await fetchBoard("t", ME);
+  assert.deepEqual(ids(board), ["Issue-3", "PullRequest-1"]);
+  assert.ok(board.nodes.every((n) => n.detailAt));
+});
+
+test("a guest's own topic is searched without a token and kept", async () => {
+  const sent: RequestInit[] = [];
+  let status = 403;
+  globalThis.fetch = async (_url, init) => {
+    sent.push(init!);
+    return new Response(JSON.stringify({ items: [] }), { status });
+  };
+  await assert.rejects(fetchTopicPublic("llm"), /searches a minute/);
+  status = 200;
+  await fetchTopicPublic("llm");
+  await fetchTopicPublic("llm");
+  assert.equal(sent.length, 2); // a refusal isn't kept, an answer is
+  assert.equal(new Headers(sent[1].headers).has("Authorization"), false);
 });

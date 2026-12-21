@@ -475,6 +475,7 @@ type RawIssueDetail = {
       | { __typename: "AssignedEvent"; createdAt: string; assignee: { login?: string } | null }
       | { __typename: "CrossReferencedEvent"; createdAt: string; source: LinkedPr }
       | { __typename: "ConnectedEvent"; createdAt: string; subject: LinkedPr }
+      | null
     )[];
   };
 };
@@ -511,10 +512,10 @@ async function addIssueDetail(token: string, login: string, byId: Map<string, Ra
       if (!node) continue;
       const repo = node.repository.nameWithOwner.toLowerCase();
       const asks = d.comments.nodes.filter((c) => isMe(c.author?.login) && ASKS.test(c.body));
-      const assigned = d.timelineItems.nodes.filter((e) => e.__typename === "AssignedEvent" && isMe(e.assignee?.login));
+      const assigned = d.timelineItems.nodes.filter((e) => e?.__typename === "AssignedEvent" && isMe(e.assignee?.login));
       const prs = new Map<number, IssueDetail["prs"][number]>();
       for (const e of d.timelineItems.nodes) {
-        const pr = e.__typename === "CrossReferencedEvent" ? e.source : e.__typename === "ConnectedEvent" ? e.subject : null;
+        const pr = e?.__typename === "CrossReferencedEvent" ? e.source : e?.__typename === "ConnectedEvent" ? e.subject : null;
         if (!pr?.number || pr.state === "CLOSED" || pr.repository.nameWithOwner.toLowerCase() !== repo) continue;
         prs.set(pr.number, { number: pr.number, url: pr.url, state: pr.state, author: pr.author?.login ?? null });
       }
@@ -932,7 +933,7 @@ export async function fetchFollowing(token: string, me: string, follows: Follow[
   settled.forEach((r, ci) => {
     chunks[ci].forEach((f, i) => {
       if (r.status === "rejected") return void failed.push(f.id);
-      results[f.id] = (r.value[`f${i}`]?.nodes ?? []).filter((n): n is RawFollowIssue => "id" in n && !!n.id).map((n) => toFollowIssue(n, me, now));
+      results[f.id] = (r.value[`f${i}`]?.nodes ?? []).filter((n): n is RawFollowIssue => !!n && "id" in n && !!n.id).map((n) => toFollowIssue(n, me, now));
     });
   });
   return { results, failed, at: new Date().toISOString() };
@@ -991,7 +992,7 @@ export async function fetchLogPrs(token: string, login: string): Promise<{ prs: 
       { q: `is:pr author:${login} sort:created-desc`, after },
     );
     total = d.s.issueCount;
-    for (const n of d.s.nodes) if ("number" in n) prs.push({ repo: n.repository.nameWithOwner, number: n.number, title: n.title, url: n.url, createdAt: n.createdAt, mergedAt: n.mergedAt });
+    for (const n of d.s.nodes) if (n && "number" in n) prs.push({ repo: n.repository.nameWithOwner, number: n.number, title: n.title, url: n.url, createdAt: n.createdAt, mergedAt: n.mergedAt });
     if (!d.s.pageInfo.hasNextPage) break;
     after = d.s.pageInfo.endCursor;
   }
@@ -1096,7 +1097,7 @@ export async function fetchTimeline(token: string, id: string): Promise<Timeline
     return t.length > 140 ? `${t.slice(0, 139)}…` : t;
   };
   for (const it of items) {
-    const t = it.__typename;
+    const t = it?.__typename;
     if (t === "IssueComment") out.push({ at: it.createdAt as string, actor: login(it.author), text: clip(it.bodyText) || "commented", kind: "comment" });
     else if (t === "PullRequestReview") {
       const st = String(it.state);
