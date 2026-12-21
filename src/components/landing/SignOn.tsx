@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FormEvent, useRef, useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
 import { HoverArrow } from "@/components/kit/Kit";
+import { TokenHelp } from "@/components/kit/TokenHelp";
 import { PrintText } from "@/components/print/PrintText";
 import { FACES } from "@/lib/faces";
 import { trackExperiment } from "@/lib/experiment-client";
@@ -15,8 +16,6 @@ import { Route } from "./Route";
 import { SectionHead } from "./SectionHead";
 import sec from "./section.module.css";
 import s from "./signon.module.css";
-
-const TOKEN_URL = "https://github.com/settings/tokens/new?description=Spool%20board%20(read-only)";
 
 export type SignOnPhase = "idle" | "checking" | "ok" | "error";
 
@@ -115,12 +114,7 @@ export function SignOnForm({ onPhase, after = "/board" }: { onPhase?: (p: SignOn
               </button>
             </div>
             <p id="gh-token-help" className={s.help}>
-              A classic token with no scopes reads public repos. Tick <code>repo</code> if you want private ones in your bay
-              too. Fine-grained tokens with public read access work as well.{" "}
-              <a href={TOKEN_URL} target="_blank" rel="noreferrer">
-                Create one on GitHub
-              </a>
-              .
+              <TokenHelp />
             </p>
             <p id="gh-token-error" className={s.error} role="alert">
               {phase === "error" ? error : ""}

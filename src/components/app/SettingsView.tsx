@@ -4,6 +4,7 @@ import { ChangeEvent, FormEvent, useRef, useState } from "react";
 import { CalendarPlus, Download, Eye, EyeOff, LogOut, Trash2, Upload } from "lucide-react";
 import { PROGRAMS } from "@/lib/deadlines";
 import { downloadIcs } from "@/lib/ics";
+import { TokenHelp } from "@/components/kit/TokenHelp";
 import { PrintText } from "@/components/print/PrintText";
 import { verifyToken } from "@/lib/github";
 import { setPrefs, usePrefs } from "@/lib/prefs";
@@ -32,8 +33,6 @@ import { Interests } from "./Interests";
 import { useAllDeadlines } from "./useDeadlines";
 import p from "./page.module.css";
 import s from "./settings.module.css";
-
-const TOKEN_URL = "https://github.com/settings/tokens/new?description=Spool%20board%20(read-only)";
 
 function TokenForm({ onDone }: { onDone?: () => void }) {
   const [token, setToken] = useState("");
@@ -88,11 +87,7 @@ function TokenForm({ onDone }: { onDone?: () => void }) {
         </p>
       )}
       <p className={p.muted}>
-        No scopes reads public repos; add <code>repo</code> for private ones.{" "}
-        <a href={TOKEN_URL} target="_blank" rel="noreferrer">
-          Create a token
-        </a>
-        .
+        <TokenHelp />
       </p>
     </form>
   );
@@ -303,7 +298,7 @@ export function SettingsView() {
         <section className={p.panel}>
           <div className={p.panelHead}>
             <h2>GitHub</h2>
-            <p>Read-only. Sent only to api.github.com.</p>
+            <p>Spool only reads. Your token is sent only to api.github.com.</p>
           </div>
           {auth ? (
             <div className={s.account}>

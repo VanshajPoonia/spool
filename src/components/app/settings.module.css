@@ -60,15 +60,6 @@
   font-size: 13px;
 }
 
-.tokenForm code {
-  padding: 1px 5px;
-  border-radius: 4px;
-  background: var(--bay-3);
-  color: var(--ink-2);
-  font-family: var(--font-print);
-  font-size: 12px;
-}
-
 .tokenForm a {
   color: var(--ink-2);
   font-weight: 500;

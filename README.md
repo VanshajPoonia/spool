@@ -28,9 +28,11 @@ Open `/board?demo=1` to explore with sample data, or paste a GitHub token on the
 
 ### The token
 
-- A **classic** token with no scopes reads public repos. Add `repo` if you want private repos on the board. Fine-grained tokens with public read access also work.
+- **Public repos:** make a [classic token](https://github.com/settings/tokens/new?description=Spool%20board%20%28no%20scopes%29) and leave every scope unticked. It reads public data and can't write.
+- **Private repos:** make a [fine-grained token](https://github.com/settings/personal-access-tokens/new?name=Spool%20board&description=Lets%20Spool%20read%20your%20threads&expires_in=90&contents=read&discussions=read&issues=read&pull_requests=read&statuses=read) and choose the repos. The link asks for read-only Contents, Discussions, Issues, Pull requests and Commit statuses, and sets a 90 day expiry. It still reads every public repo.
+- Leave the classic `repo` scope unticked. It can write to every repo you can, and Spool only reads. Settings warns you when a saved token has it.
+- GitHub limits fine-grained tokens. Each one covers one account or one organisation. An organisation can block them or ask to approve them first, and until then yours reads public data only. They don't reach private repos where you're an outside collaborator. On private repos they can't read check runs, which means Spool shows that CI failed but not which check.
 - It is stored in this browser's `localStorage` and sent only to `api.github.com`. Spool never writes to GitHub.
-- Create one: https://github.com/settings/tokens/new?description=Spool%20board%20(read-only)
 
 ### Optional server env
 

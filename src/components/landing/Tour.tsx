@@ -468,8 +468,8 @@ function Connect({ sc }: { sc: Scene }) {
       </span>
       <p className={s.connectTitle}>Sign on to your bay</p>
       <p className={s.connectText}>
-        Paste a personal access token. It stays in this browser and only ever
-        reads.
+        Paste a personal access token. It stays in this browser, and Spool only
+        ever reads.
       </p>
       <span className={s.fieldLabel}>Personal access token</span>
       <span

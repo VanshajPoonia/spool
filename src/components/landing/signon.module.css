@@ -89,15 +89,6 @@
   line-height: 1.55;
 }
 
-.help code {
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: var(--bay-3);
-  font-family: var(--font-print);
-  font-variation-settings: var(--print-wdth);
-  font-size: 13px;
-}
-
 .help a {
   color: var(--ink);
   font-weight: 500;

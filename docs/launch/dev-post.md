@@ -12,7 +12,7 @@ I didn't want that server. In Spool you paste a token once, it stays in your bro
 
 The sign-on form checks the token against `GET /user`, then saves it in the browser's `localStorage` with your login and avatar. Nothing about it is posted to Spool's own routes. Settings shows what is stored, and can export it, import it on another browser or erase it.
 
-A classic token with no scopes is enough to read public repos, PRs, issues and discussions. Tick `repo` only if you want private repos on the board. Fine-grained tokens with public read access work too. Spool never writes to GitHub, so it never needs a write scope.
+A classic token with no scopes is enough to read public repos, PRs, issues and discussions. For private repos, use a fine-grained token with read-only permissions on the repos you choose. Leave the classic `repo` scope unticked, because it can also write. Spool never writes to GitHub and never needs a token that can.
 
 ## GitHub answers browsers directly
 
