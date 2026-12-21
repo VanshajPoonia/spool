@@ -477,7 +477,7 @@ export function BoardView() {
           )}
           {!loading && missing.length > 0 && (
             <p className={s.pending} role="status">
-              GitHub didn&apos;t answer for {missing.map((m) => SOURCE_WORDS[m]).join(", ")}. Those threads are as Spool last saw them.
+              GitHub didn&apos;t answer for {missing.map((m) => SOURCE_WORDS[m]).join(", ")}. Anything Spool saw there before is still shown.
               <button type="button" onClick={refresh}>
                 Try again
               </button>
