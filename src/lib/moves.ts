@@ -1,0 +1,59 @@
+import { classify } from "./classify";
+import { isCold, isFailing, type PublicBoard, type PublicPr } from "./public-board";
+
+/*
+ * Your next three moves: people waiting on you first, then broken checks, then a merge or a reply worth
+ * asking for, then drafts. Nothing is guessed: a thread Spool didn't read is counted as not read.
+ */
+
+export type MoveKind = "answer" | "fix" | "merge" | "ask" | "finish";
+export type Move = {
+  id: string;
+  kind: MoveKind;
+  /** what to do, as a short instruction */
+  say: string;
+  why: string;
+  repo: string;
+  num: number;
+  title: string;
+  url: string;
+  createdAt: string;
+  lastAt: string;
+  /** days since a person last moved, or null when the thread wasn't read */
+  quiet: number | null;
+};
+
+const ORDER: MoveKind[] = ["answer", "fix", "merge", "ask", "finish"];
+
+function moveFor({ node: n, read }: PublicPr, login: string, staleDays: number, now: number): Move | "them" | "unread" {
+  const at = { id: n.id, repo: n.repository.nameWithOwner, num: n.number, title: n.title, url: n.url, createdAt: n.createdAt, lastAt: n.updatedAt, quiet: null };
+  if (n.isDraft) return { ...at, kind: "finish", say: "Finish the draft", why: "Still a draft, which tells reviewers to wait." };
+  if (isFailing(n)) return { ...at, kind: "fix", say: "Fix the checks", why: "Checks are failing on the latest commit." };
+  if (!read) {
+    if (n.reviewDecision !== "CHANGES_REQUESTED") return "unread";
+    return { ...at, kind: "answer", say: "Check the review", why: "Changes were requested. Spool couldn't read the thread, and you may have answered already." };
+  }
+  const t = classify(n, login, staleDays, now);
+  const seen = { ...at, lastAt: t.lastAt, quiet: t.quietDays };
+  if (t.next === "you") return { ...seen, kind: "answer", say: `Answer @${t.lastActor}`, why: t.reason };
+  if (t.quietDays < staleDays || isCold(t.lastAt, now)) return "them";
+  if (t.status === "APPROVED") return { ...seen, kind: "merge", say: "Ask about the merge", why: `Approved, then quiet for ${t.quietDays} days.` };
+  return { ...seen, kind: "ask", say: "Read it, then ask", why: `You had the last word ${t.quietDays} days ago. Check that nobody asked you to wait.` };
+}
+
+export function nextMoves(board: PublicBoard, staleDays: number, now: number) {
+  const moves: Move[] = [];
+  const counts = { them: 0, unread: 0, cold: 0 };
+  for (const p of board.prs) {
+    if (isCold(p.node.updatedAt, now)) {
+      counts.cold++;
+      continue;
+    }
+    const m = moveFor(p, board.login, staleDays, now);
+    if (typeof m === "string") counts[m]++;
+    else moves.push(m);
+  }
+  // Newest first inside each kind, while the reviewer still has it in mind.
+  moves.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.lastAt.localeCompare(a.lastAt));
+  return { top: moves.slice(0, 3), more: Math.max(0, moves.length - 3), ...counts, unlisted: Math.max(0, board.total - board.prs.length) };
+}

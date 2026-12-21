@@ -768,7 +768,7 @@ export function guestCanSpend(calls: number) {
   );
 }
 
-async function guestGet(path: string): Promise<Response> {
+export async function guestGet(path: string): Promise<Response> {
   let res: Response;
   try {
     res = await fetch(`${API}${path}`, { headers: { Accept: "application/vnd.github+json" } });
@@ -789,7 +789,7 @@ async function guestGet(path: string): Promise<Response> {
 }
 
 /* Searches have their own allowance, so guestGet's hourly message would be wrong for them. */
-async function guestSearch(path: string): Promise<Response> {
+export async function guestSearch(path: string): Promise<Response> {
   try {
     return await guestGet(path);
   } catch (e) {
@@ -801,7 +801,7 @@ async function guestSearch(path: string): Promise<Response> {
   }
 }
 
-const lastPage = (link: string | null) => Number(link?.match(/[?&]page=(\d+)>; rel="last"/)?.[1] ?? 1);
+export const lastPage = (link: string | null) => Number(link?.match(/[?&]page=(\d+)>; rel="last"/)?.[1] ?? 1);
 const up = (s: string | null | undefined) => (s ? s.toUpperCase() : null);
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
