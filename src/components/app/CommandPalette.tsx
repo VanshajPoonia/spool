@@ -216,6 +216,7 @@ export function CommandPalette() {
                     key={i.id}
                     id={`pal-${n}`}
                     role="option"
+                    tabIndex={-1}
                     aria-selected={n === active}
                     className={s.item}
                     onPointerMove={() => n !== active && setActive(n)}
