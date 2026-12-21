@@ -46,3 +46,15 @@ test("a capped search dropping its oldest thread isn't news", () => {
   const old = Object.fromEntries(Object.entries(before).map(([id, s]) => [id, { ...s, sources: undefined }]));
   assert.deepEqual(diffBoards(old, after, SAMPLE_LOGIN, "x", {}, ["commented"]), []);
 });
+
+test("your older PRs aren't news the first time the board reads them all", () => {
+  const b = sampleBoard(NOW);
+  const mine = b.nodes.find((n) => n.number === 311)!;
+  const review = b.nodes.find((n) => n.number === 84)!;
+  const before = Object.fromEntries(cls(b.nodes).map((t) => [t.id, snapOf(t)]));
+  const after = cls([...b.nodes, { ...structuredClone(mine), id: "old-1", number: 12, sources: ["mine"] }, { ...structuredClone(review), id: "new-1", number: 99, sources: ["review"] }]);
+  // a baseline from before sources were kept only knew 40 of them
+  const old = Object.fromEntries(Object.entries(before).map(([id, s]) => [id, { ...s, sources: undefined }]));
+  assert.deepEqual(diffBoards(old, after, SAMPLE_LOGIN, "x", {}).map((c) => c.num), [99]);
+  assert.deepEqual(diffBoards(before, after, SAMPLE_LOGIN, "x", {}).map((c) => c.num), [12, 99]);
+});

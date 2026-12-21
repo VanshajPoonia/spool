@@ -60,8 +60,11 @@ export function diffBoards(before: Record<string, Snap>, after: Thread[], me: st
   const add = (id: string, s: Snap, c: Pick<Change, "kind" | "label" | "text">) =>
     found.push({ ...c, id, at, count: (pending[id]?.count ?? 0) + 1, next: s.next, repo: s.repo, num: s.num, title: s.title, url: s.url });
   const seen = new Set<string>();
+  // Baselines without sources were saved when the board read only 40 of your PRs, so the rest aren't new.
+  const partial = Object.values(before).some((b) => !b.sources);
   for (const t of after) {
     seen.add(t.id);
+    if (partial && !before[t.id] && t.sources.includes("mine")) continue;
     const c = changeOf(before[t.id], snapOf(t), meL);
     if (c) add(t.id, snapOf(t), c);
   }
