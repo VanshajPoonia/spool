@@ -11,6 +11,7 @@ import { freeScanQuery, newIssuesQuery, toFollowIssue, type Follow, type FollowI
 import { summarize, type RawRepoCheck, type RepoCheck } from "./outsider";
 import { isLanguage, topicQualifier } from "./topics";
 import type { LogPr } from "./logbook";
+import type { FoundRepo } from "./programs";
 import { ASKS, type WatchedIssue } from "./watch";
 
 const API = "https://api.github.com";
@@ -655,6 +656,30 @@ export async function fetchDiscovery(token: string, interests: string[]) {
   };
 }
 
+type RestRepo = { full_name: string; description: string | null; stargazers_count: number; language: string | null; created_at: string; html_url: string; topics?: string[] };
+const publicTopics = new Map<string, { at: number; repos: FoundRepo[] }>();
+
+/** Young repos for a topic Spool's server won't search, on the visitor's own allowance. Kept an hour: GitHub allows 10 searches a minute. */
+export async function fetchTopicPublic(topic: string): Promise<FoundRepo[]> {
+  const kept = publicTopics.get(topic);
+  if (kept && Date.now() - kept.at < 3600000) return kept.repos;
+  const since = new Date(Date.now() - 150 * 86400000).toISOString().slice(0, 10);
+  const q = `${topicQualifier(topic)} created:>${since} stars:>25 archived:false`;
+  const res = await guestSearch(`/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=8`);
+  if (!res.ok) throw new GitHubError(explain(res.status, `GitHub answered ${res.status}.`), res.status);
+  const repos = ((await res.json()) as { items: RestRepo[] }).items.map((r) => ({
+    full: r.full_name,
+    description: r.description ?? "",
+    stars: r.stargazers_count,
+    language: r.language,
+    created: r.created_at,
+    url: r.html_url,
+    topics: r.topics ?? [],
+  }));
+  publicTopics.set(topic, { at: Date.now(), repos });
+  return repos;
+}
+
 /* ---------- watched issues: one query, one alias per issue ---------- */
 
 export async function fetchWatched(token: string, items: { repo: string; number: number }[]) {
@@ -760,6 +785,19 @@ async function guestGet(path: string): Promise<Response> {
     );
   }
   return res;
+}
+
+/* Searches have their own allowance, so guestGet's hourly message would be wrong for them. */
+async function guestSearch(path: string): Promise<Response> {
+  try {
+    return await guestGet(path);
+  } catch (e) {
+    if (e instanceof GitHubError && (e.status === 403 || e.status === 429)) {
+      const limit = readUsage()["guest:search"]?.limit ?? 10;
+      throw new GitHubError(`GitHub allows ${limit} searches a minute without a token. Try again in a minute.`, e.status);
+    }
+    throw e;
+  }
 }
 
 const lastPage = (link: string | null) => Number(link?.match(/[?&]page=(\d+)>; rel="last"/)?.[1] ?? 1);
@@ -995,17 +1033,7 @@ type RestSearchPr = { node_id: string; title: string; html_url: string; state: "
 /** The same count for guests: public PRs only, read with one search. */
 export async function fetchOctoberPublic(login: string, year: number) {
   const q = `is:pr author:${login} created:${year}-10-01..${year}-10-31`;
-  let res: Response;
-  try {
-    res = await guestGet(`/search/issues?q=${encodeURIComponent(q)}&per_page=50`);
-  } catch (e) {
-    // Searches have their own allowance, so guestGet's hourly message would be wrong here.
-    if (e instanceof GitHubError && (e.status === 403 || e.status === 429)) {
-      const limit = readUsage()["guest:search"]?.limit ?? 10;
-      throw new GitHubError(`GitHub allows ${limit} searches a minute without a token. Try again in a minute.`, e.status);
-    }
-    throw e;
-  }
+  const res = await guestSearch(`/search/issues?q=${encodeURIComponent(q)}&per_page=50`);
   if (res.status === 422) throw new GitHubError(`GitHub has no user called ${login}.`, 422);
   if (!res.ok) throw new GitHubError(explain(res.status, `GitHub answered ${res.status}.`), res.status);
   const json = (await res.json()) as { total_count: number; items: RestSearchPr[] };

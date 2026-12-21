@@ -182,7 +182,7 @@ function UsagePanel({ guest }: { guest: boolean }) {
       )}
       <p className={p.muted}>
         {guest
-          ? "Without a token GitHub allows 60 calls an hour from your network. Watched issues use these. Discover searches go through Spool's server, cached for an hour, so they don't count here."
+          ? "Without a token GitHub allows 60 calls an hour from your network. Watched issues use these. Discover searches are counted apart and don't use these."
           : "A token gets 5,000 an hour. The board refresh costs a few points; Spool refreshes every 5 minutes while open."}
       </p>
     </section>

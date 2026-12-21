@@ -7,11 +7,11 @@ import { PrintText } from "@/components/print/PrintText";
 import { Callsign } from "@/components/kit/Kit";
 import { compactStars } from "@/lib/format";
 import { assignCodes } from "@/lib/carriers";
-import { fetchDiscovery, type FirstIssue, type FoundRepoGql } from "@/lib/github";
+import { fetchDiscovery, fetchTopicPublic, type FirstIssue, type FoundRepoGql } from "@/lib/github";
 import type { Discovery, FirstIssues } from "@/lib/programs";
 import { sampleFirstIssues, sampleWatched } from "@/lib/sample-board";
 import { toggleShortlist, unwatchIssue, useAuth, useMeta, useSettings, watchIssue } from "@/lib/store";
-import { isLanguage } from "@/lib/topics";
+import { isLanguage, SERVER_TOPICS } from "@/lib/topics";
 import { watchKey } from "@/lib/watch";
 import { fmtDate } from "@/lib/time";
 import { useBoard } from "./BoardProvider";
@@ -51,22 +51,36 @@ export function DiscoverView() {
           const d = await fetchDiscovery(auth.token, interests);
           if (alive) setResult({ key: reqKey, repos: d.repos.map(fromGql), issues: d.issues, error: null });
         } else {
-          // Without a token, searches go through Spool's server, cached for an hour, so they don't spend your own GitHub allowance.
+          // Topics Spool's server knows go through it, cached for an hour. Any other goes straight to GitHub on this browser's own allowance.
           const langs = interests.filter(isLanguage);
-          const [d, fi] = await Promise.all([
-            fetch(`/api/discover?topics=${encodeURIComponent([...interests].slice(0, 4).sort().join(","))}`).then((r) => r.json() as Promise<Discovery>),
+          const asked = interests.slice(0, 4);
+          const served = asked.filter((t) => SERVER_TOPICS.has(t));
+          const own = asked.filter((t) => !SERVER_TOPICS.has(t));
+          const [d, fi, extra] = await Promise.all([
+            served.length ? fetch(`/api/discover?topics=${encodeURIComponent(served.join(","))}`).then((r) => r.json() as Promise<Discovery>) : null,
             mode === "sample"
               ? null
               : fetch(`/api/first-issues?langs=${encodeURIComponent((langs.length ? langs : ["typescript", "python"]).slice(0, 3).join(","))}`).then(
                   (r) => r.json() as Promise<FirstIssues>,
                 ),
+            Promise.allSettled(own.map((t) => fetchTopicPublic(t))),
           ]);
           if (!alive) return;
+          const found = [...(d?.repos ?? []), ...extra.flatMap((r) => (r.status === "fulfilled" ? r.value : []))];
+          const refused = extra.find((r): r is PromiseRejectedResult => r.status === "rejected");
           setResult({
             key: reqKey,
-            repos: (d.repos ?? []).map((r) => ({ ...r, matched: interests.filter((i) => r.topics.includes(i) || r.language?.toLowerCase() === i) })),
+            repos: [...new Map(found.map((r) => [r.full, r])).values()]
+              .sort((a, b) => b.stars - a.stars)
+              .slice(0, 10)
+              .map((r) => ({ ...r, matched: interests.filter((i) => r.topics.includes(i) || r.language?.toLowerCase() === i) })),
             issues: fi ? (fi.issues ?? []) : sampleFirstIssues(),
-            error: d.live === false || fi?.live === false ? "GitHub search is rate-limiting right now; try again in a minute." : null,
+            error:
+              d?.live === false || fi?.live === false
+                ? "GitHub search is rate-limiting right now; try again in a minute."
+                : refused
+                  ? (refused.reason as Error).message
+                  : null,
           });
         }
       } catch (e) {
