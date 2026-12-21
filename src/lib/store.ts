@@ -4,6 +4,7 @@ import { useSyncExternalStore } from "react";
 import { diffBoards, snapOf, type Change, type Snap } from "./changes";
 import type { Thread } from "./classify";
 import type { Follow, FollowIssue } from "./follow";
+import type { Source } from "./github";
 import type { OrgPlan } from "./orgs";
 import type { RepoCheck } from "./outsider";
 import type { LogPr } from "./logbook";
@@ -343,12 +344,12 @@ type ChangesBox = {
 export const changesStore = createStore<ChangesBox>("spool:changes", { login: null, staleDays: null, baseline: null, items: {}, batch: null });
 
 /** A fresh board joins the record: what changed since the last one is added, and it becomes the new baseline. */
-export function recordBoard(login: string, staleDays: number, threads: Thread[]) {
+export function recordBoard(login: string, staleDays: number, threads: Thread[], capped: Source[] = []) {
   const at = new Date().toISOString();
   changesStore.update((c) => {
     const comparable = c.login === login && c.staleDays === staleDays && c.baseline;
     const pending = c.login === login ? c.items : {};
-    const found = comparable ? diffBoards(c.baseline!, threads, login, at, pending) : [];
+    const found = comparable ? diffBoards(c.baseline!, threads, login, at, pending, capped) : [];
     const items = { ...pending };
     for (const ch of found) items[ch.id] = ch;
     return {

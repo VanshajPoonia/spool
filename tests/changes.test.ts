@@ -34,3 +34,15 @@ test("each kind of change, one item per thread", () => {
   assert.equal(kinds[99].kind, "arrived");
   assert.equal(kinds[655].kind, "left");
 });
+
+test("a capped search dropping its oldest thread isn't news", () => {
+  const b = sampleBoard(NOW);
+  const before = Object.fromEntries(cls(b.nodes).map((t) => [t.id, snapOf(t)]));
+  // #311 comes from your PRs, #655 from threads you commented on
+  const after = cls(b.nodes.filter((n) => n.number !== 311 && n.number !== 655));
+  const left = diffBoards(before, after, SAMPLE_LOGIN, "x", {}, ["commented"]);
+  assert.deepEqual(left.map((c) => c.num), [311]);
+  // a baseline saved before sources were kept can't be judged, so it says nothing
+  const old = Object.fromEntries(Object.entries(before).map(([id, s]) => [id, { ...s, sources: undefined }]));
+  assert.deepEqual(diffBoards(old, after, SAMPLE_LOGIN, "x", {}, ["commented"]), []);
+});

@@ -1,5 +1,6 @@
 import { statusLabel } from "./format";
 import type { Next, Thread } from "./classify";
+import type { Source } from "./github";
 
 /*
  * "Since you last looked": the board compares each fresh load with the one before it and keeps
@@ -7,7 +8,10 @@ import type { Next, Thread } from "./classify";
  */
 
 /** What Spool remembers of a thread between loads, to tell what changed. */
-export type Snap = Pick<Thread, "next" | "status" | "state" | "ci" | "lastAt" | "lastActor" | "title" | "repo" | "num" | "url" | "kind" | "reason">;
+export type Snap = Pick<Thread, "next" | "status" | "state" | "ci" | "lastAt" | "lastActor" | "title" | "repo" | "num" | "url" | "kind" | "reason"> & {
+  /** absent in baselines saved before this was kept */
+  sources?: Source[];
+};
 
 export type ChangeKind = "merged" | "closed" | "reply" | "ci-red" | "ci-green" | "status" | "arrived" | "left";
 
@@ -28,8 +32,8 @@ export type Change = {
 };
 
 export function snapOf(t: Thread): Snap {
-  const { next, status, state, ci, lastAt, lastActor, title, repo, num, url, kind, reason } = t;
-  return { next, status, state, ci, lastAt, lastActor, title, repo, num, url, kind, reason };
+  const { next, status, state, ci, lastAt, lastActor, title, repo, num, url, kind, reason, sources } = t;
+  return { next, status, state, ci, lastAt, lastActor, title, repo, num, url, kind, reason, sources };
 }
 
 // "STALLED 15D" becomes "STALLED 16D" every day; only going stalled is news.
@@ -49,8 +53,8 @@ function changeOf(was: Snap | undefined, now: Snap, me: string): Pick<Change, "k
   return null;
 }
 
-/** Compare a fresh board with the last one seen; `pending` is what you haven't handled yet. */
-export function diffBoards(before: Record<string, Snap>, after: Thread[], me: string, at: string, pending: Record<string, Change>) {
+/** Compare a fresh board with the last one seen; `pending` is what you haven't handled yet, `capped` the searches not read to the end. */
+export function diffBoards(before: Record<string, Snap>, after: Thread[], me: string, at: string, pending: Record<string, Change>, capped: Source[] = []) {
   const meL = me.toLowerCase();
   const found: Change[] = [];
   const add = (id: string, s: Snap, c: Pick<Change, "kind" | "label" | "text">) =>
@@ -64,6 +68,8 @@ export function diffBoards(before: Record<string, Snap>, after: Thread[], me: st
   for (const [id, s] of Object.entries(before)) {
     // Merged and closed threads age off the board after 21 days; that isn't news.
     if (seen.has(id) || s.next === "done") continue;
+    // A capped search drops its oldest thread when a newer one arrives. That isn't news.
+    if (capped.length && (!s.sources || s.sources.some((x) => capped.includes(x)))) continue;
     add(id, { ...s, next: "done" }, { kind: "left", label: "Off the board", text: "It no longer shows up as open and involving you." });
   }
   return found;
