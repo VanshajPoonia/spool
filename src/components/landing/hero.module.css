@@ -89,6 +89,11 @@
   animation: rise-soft 800ms var(--ease-out) 380ms both;
 }
 
+.moves {
+  margin-top: clamp(24px, 2.4vw, 32px);
+  animation: rise-soft 800ms var(--ease-out) 430ms both;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

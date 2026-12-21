@@ -7,6 +7,7 @@ import type { Variant } from "@/lib/experiment-types";
 import type { YC } from "@/lib/programs";
 import { daysUntil, parseMonthDay } from "@/lib/program-dates";
 import { useNow } from "@/lib/time";
+import { UsernameForm } from "@/components/moves/UsernameForm";
 import { useSectionFace } from "./mood";
 import { SampleWindow } from "./SampleWindow";
 import s from "./hero.module.css";
@@ -55,17 +56,24 @@ export function Hero({ yc, variant }: { yc: YC | null; variant: Variant }) {
           <p className={s.offer}>
             Track your PRs, issues, review requests and mentions across GitHub in one bay, sorted by who owes the next reply.
           </p>
+          <div className={s.moves}>
+            <UsernameForm />
+          </div>
           <div id="hero-actions" className={s.actions}>
             {variant === "demo" ? (
               <>
-                <StripLink href="/board?demo=1">Open the sample board</StripLink>
+                <StripLink href="/board?demo=1" variant="quiet">
+                  Open the sample board
+                </StripLink>
                 <StripLink href="#connect" variant="quiet">
                   Connect GitHub
                 </StripLink>
               </>
             ) : (
               <>
-                <StripLink href="#connect">Connect GitHub</StripLink>
+                <StripLink href="#connect" variant="quiet">
+                  Connect GitHub
+                </StripLink>
                 <StripLink href="/board?demo=1" variant="quiet">
                   Open the sample board
                 </StripLink>
