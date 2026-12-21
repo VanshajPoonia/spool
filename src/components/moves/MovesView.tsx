@@ -1,0 +1,189 @@
+"use client";
+
+import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Callsign, StripButton, StripLink } from "@/components/kit/Kit";
+import { Strip } from "@/components/kit/Strip";
+import { PrintText } from "@/components/print/PrintText";
+import { ago } from "@/lib/classify";
+import { FACES } from "@/lib/faces";
+import { GitHubError, parseLogin } from "@/lib/github";
+import { nextMoves } from "@/lib/moves";
+import { fetchPublicBoard, type PublicBoard } from "@/lib/public-board";
+import { publicBoardStore, useSettings } from "@/lib/store";
+import { useNow } from "@/lib/time";
+import { UsernameForm } from "./UsernameForm";
+import s from "./moves.module.css";
+
+const FRESH = 15 * 60000;
+const WORDS = ["", "One move", "Two moves", "Three moves"];
+
+const onHash = (cb: () => void) => {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+};
+const useHash = () => useSyncExternalStore(onHash, () => window.location.hash.slice(1), () => null);
+
+type Load = { key: string; board?: PublicBoard; error?: string; unknown?: boolean; step?: [number, number] };
+
+export function MovesView() {
+  const hash = useHash();
+  const now = useNow();
+  const { staleDays } = useSettings();
+  const parsed = useMemo(() => (hash ? parseLogin(hash) : null), [hash]);
+  const login = parsed && "login" in parsed ? parsed.login : null;
+
+  const [attempt, setAttempt] = useState(0);
+  const [load, setLoad] = useState<Load | null>(null);
+  const key = `${login}:${attempt}`;
+  const mine = load?.key === key ? load : null;
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+
+  useEffect(() => {
+    if (!login) return;
+    let alive = true;
+    const put = (l: Omit<Load, "key">) => alive && setLoad({ key, ...l });
+    const saved = publicBoardStore.read().board;
+    const previous = saved?.login.toLowerCase() === login.toLowerCase() ? saved : null;
+    const fresh = previous && !previous.limited && !previous.missing.length && attempt === 0 && Date.now() - Date.parse(previous.at) < FRESH;
+    (fresh ? Promise.resolve(previous) : fetchPublicBoard(previous?.login ?? login, { staleDays, previous, onProgress: (read, of) => put({ step: [read, of] }) }))
+      .then((board) => {
+        if (!alive) return;
+        publicBoardStore.write({ board });
+        put({ board });
+      })
+      .catch((e) => put({ error: e instanceof Error ? e.message : "Couldn't read GitHub just now.", unknown: e instanceof GitHubError && e.status === 422 }));
+    return () => {
+      alive = false;
+    };
+  }, [login, attempt, key, staleDays]);
+
+  const board = mine?.board;
+  const out = board && now ? nextMoves(board, staleDays, now) : null;
+  const n = out?.top.length ?? 0;
+  const face = mine?.error ? FACES.sad : !login ? FACES.watch : !out ? FACES.focus : n ? FACES.wink : FACES.glad;
+
+  return (
+    <main className={s.page}>
+      <header className={s.top}>
+        <Link href="/" className={s.brand} aria-label="Spool, home">
+          <PrintText value={face} length={5} decorative />
+          <span>Spool</span>
+        </Link>
+      </header>
+
+      {!login ? (
+        <section className={s.ask}>
+          <h1 className={s.title}>Your next three moves on GitHub.</h1>
+          <UsernameForm key={hash ?? ""} initial={hash ?? ""} initialError={parsed && "error" in parsed ? parsed.error : ""} />
+        </section>
+      ) : mine?.error ? (
+        <section className={s.ask}>
+          <h1 className={s.title}>Couldn&rsquo;t read @{login}&rsquo;s pull requests.</h1>
+          <p className={s.lede} role="alert">
+            {mine.error}
+          </p>
+          <div className={s.actions}>
+            <StripButton variant={mine.unknown ? "quiet" : "primary"} onClick={retry}>
+              Try again
+            </StripButton>
+          </div>
+          {/* one main action: a name GitHub doesn't have needs another name, anything else needs another try */}
+          <UsernameForm label="Or try another username" quiet={!mine.unknown} />
+        </section>
+      ) : !out || !board ? (
+        <section className={s.ask}>
+          <h1 className={s.title}>Three moves for @{login}</h1>
+          <p className={s.lede} role="status">
+            <span className="shimmer">{mine?.step?.[1] ? `Read ${mine.step[0]} of ${mine.step[1]} threads…` : "Finding open pull requests…"}</span>
+          </p>
+          <ol className={s.moves} aria-hidden="true">
+            {[0, 1, 2].map((i) => (
+              <li key={i} className={s.ghost} />
+            ))}
+          </ol>
+        </section>
+      ) : (
+        <Result board={board} out={out} now={now!} retry={retry} />
+      )}
+    </main>
+  );
+}
+
+const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+function Result({ board, out, now, retry }: { board: PublicBoard; out: ReturnType<typeof nextMoves>; now: number; retry: () => void }) {
+  const n = out.top.length;
+  const unknown = out.unread + out.unlisted;
+  const who = `@${board.login}`;
+  // a search GitHub cut short can't back "nothing is waiting"
+  const cut = board.total > 0 ? board.missing.length > 0 : board.missing.includes("some open PRs");
+  const facts = [
+    out.more && `${plural(out.more, "more move")} after these`,
+    out.them && `${out.them} waiting on someone else`,
+    out.cold && `${out.cold} untouched for over 90 days`,
+    unknown && `${unknown} not read`,
+  ].filter(Boolean);
+  return (
+    <section className={s.ask}>
+      <h1 className={s.title}>{n ? `${WORDS[n]} for ${who}` : unknown || cut ? `No clear move for ${who}` : `Nothing is waiting on ${who}`}</h1>
+      {n > 0 ? (
+        <ol className={s.moves}>
+          {out.top.map((m) => (
+            <li key={m.id} className={s.move}>
+              <h2 className={s.say}>
+                {m.say} <span className={s.where}>on {m.repo}</span>
+              </h2>
+              <p className={s.why}>{m.why}</p>
+              <Strip
+                kind="pr"
+                callsign={<Callsign repo={m.repo} onStrip />}
+                num={m.num}
+                title={m.title}
+                data={{ "data-wrap-title": "" }}
+                quiet={m.quiet}
+                state={m.kind === "merge" || m.kind === "ask" ? "stalled" : "you"}
+                size="lg"
+                href={m.url}
+                external
+              />
+            </li>
+          ))}
+        </ol>
+      ) : (
+        <p className={s.lede}>
+          {unknown
+            ? "Nothing in the threads Spool could read. Some weren't read, so this isn't the whole picture."
+            : cut
+              ? "Nothing in what GitHub answered. This isn't the whole picture."
+              : board.total === 0
+                ? "There are no open pull requests on other people's public repos."
+                : "Every pull request active in the last 90 days is with someone else."}
+        </p>
+      )}
+      {facts.length > 0 && <p className={s.facts}>{facts.join(" · ")}</p>}
+      {(board.limited || board.missing.length > 0) && (
+        <p className={s.facts} role="status">
+          {board.limited && "GitHub's hourly allowance without a token ran out. It covers everyone on your network. "}
+          {board.missing.length > 0 && `GitHub didn't answer fully about ${board.missing.join(", ")}.`}
+        </p>
+      )}
+      <div className={s.actions}>
+        {board.total === 0 ? (
+          <StripLink href="/board/discover">Find a first issue</StripLink>
+        ) : (
+          <StripLink href="/#connect" variant="quiet">
+            See every thread with a token
+          </StripLink>
+        )}
+        <StripButton variant="quiet" onClick={retry}>
+          Check again
+        </StripButton>
+      </div>
+      <p className={s.facts}>
+        Public pull requests on other people&rsquo;s repos, read from GitHub{" "}
+        {ago(board.at, now) === "now" ? "just now" : `${ago(board.at, now)} ago`}. Bookmark this page to come back to it.
+      </p>
+    </section>
+  );
+}

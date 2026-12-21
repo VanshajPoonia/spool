@@ -9,6 +9,7 @@ import type { OrgPlan } from "./orgs";
 import type { RepoCheck } from "./outsider";
 import type { LogPr } from "./logbook";
 import { EMPTY_PLAN, SAMPLE_PLAN, taskKey, type Col, type Plan, type Prio } from "./plan";
+import type { PublicBoard } from "./public-board";
 import { watchKey, type WatchedIssue, type WatchItem } from "./watch";
 
 /*
@@ -298,6 +299,10 @@ export const watchCacheStore = createStore<{ who: string | null; at: string | nu
   issues: {},
 });
 
+/* ---------- the last three moves read from a username, so a reload spends none of the guest allowance ---------- */
+
+export const publicBoardStore = createStore<{ board: PublicBoard | null }>("spool:moves", { board: null });
+
 /* ---------- the last Following checks, so a revisit within 15 minutes costs nothing ---------- */
 
 type FollowRun = { at: string; results: Record<string, FollowIssue[]>; failed: string[] };
@@ -485,6 +490,7 @@ export function wipeAll() {
   metaStore.clear();
   cacheStore.clear();
   watchCacheStore.clear();
+  publicBoardStore.clear();
   changesStore.clear();
   followCacheStore.clear();
   repoCheckStore.clear();
