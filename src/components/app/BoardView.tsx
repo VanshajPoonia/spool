@@ -7,6 +7,7 @@ import { PrintText } from "@/components/print/PrintText";
 import { carrier } from "@/lib/carriers";
 import type { Thread } from "@/lib/classify";
 import { FACES } from "@/lib/faces";
+import { SOURCE_WORDS } from "@/lib/github";
 import { GOALS, ownerOf, sampleOrgs, type Goal } from "@/lib/orgs";
 import { openPrsByOwner } from "@/lib/outsider";
 import { prioRank, threadKey, type Prio } from "@/lib/plan";
@@ -180,7 +181,7 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 export function BoardView() {
-  const { threads, fresh, loading, error, mode, now, refresh, seeAll, see, fetchedAt, codeFor, login, pending } = useBoard();
+  const { threads, fresh, loading, error, mode, now, refresh, seeAll, see, fetchedAt, codeFor, login, pending, missing } = useBoard();
   const meta = useMeta();
   const settings = useSettings();
   const planSt = planStoreFor(mode === "sample");
@@ -469,6 +470,14 @@ export function BoardView() {
           {pending.length > 0 && (
             <p className={s.pending} role="status">
               <span className="shimmer">Still reading {pending.join(", ")}…</span>
+            </p>
+          )}
+          {!loading && missing.length > 0 && (
+            <p className={s.pending} role="status">
+              GitHub didn&apos;t answer for {missing.map((m) => SOURCE_WORDS[m]).join(", ")}. Those threads are as Spool last saw them.
+              <button type="button" onClick={refresh}>
+                Try again
+              </button>
             </p>
           )}
           <TodayStrip onOpen={openThread} />

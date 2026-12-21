@@ -3,7 +3,7 @@
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { assignCodes } from "@/lib/carriers";
 import { classify, type Thread } from "@/lib/classify";
-import { fetchBoard, fetchHistory, GitHubError, type History, type RawBoard } from "@/lib/github";
+import { fetchBoard, fetchHistory, GitHubError, type History, type RawBoard, type Source } from "@/lib/github";
 import { SAMPLE_LOGIN, sampleBoard, sampleHistory } from "@/lib/sample-board";
 import { cacheStore, markSeen, readMeta, readSettings, recordBoard, updateSettings, useAuth, useMeta, useSettings } from "@/lib/store";
 import { useHydrated, useNow } from "@/lib/time";
@@ -23,6 +23,8 @@ type Ctx = {
   rate: RawBoard["rate"] | null;
   /** on a first load, the parts still on their way */
   pending: string[];
+  /** searches GitHub didn't answer on this load */
+  missing: Source[];
   now: number;
   refresh: () => void;
   history: History | null;
@@ -103,11 +105,14 @@ export function BoardProvider({ children }: { children: ReactNode }) {
         setRaw(b);
         setError(null);
         cacheStore.write({ board: b, at: b.fetchedAt, login });
-        const { staleDays } = readSettings();
-        recordBoard(login, staleDays, b.nodes.map((n) => classify(n, login, staleDays, Date.parse(b.fetchedAt))));
-        // First ever load: treat everything already there as seen.
-        if (Object.keys(readMeta().seen).length === 0) {
-          markSeen(b.nodes.map((n) => ({ id: n.id, at: new Date().toISOString() })));
+        // A partial first load must not become the baseline.
+        if (!b.missing || previous) {
+          const { staleDays } = readSettings();
+          recordBoard(login, staleDays, b.nodes.map((n) => classify(n, login, staleDays, Date.parse(b.fetchedAt))));
+          // First ever load: treat everything already there as seen.
+          if (Object.keys(readMeta().seen).length === 0) {
+            markSeen(b.nodes.map((n) => ({ id: n.id, at: new Date().toISOString() })));
+          }
         }
       })
       .catch((e) => {
@@ -208,6 +213,7 @@ export function BoardProvider({ children }: { children: ReactNode }) {
     fetchedAt: raw?.fetchedAt ?? null,
     rate: raw?.rate ?? null,
     pending: loading ? (raw?.pending ?? []) : [],
+    missing: raw?.missing ?? [],
     now,
     refresh: () => (mode === "sample" ? setRaw(sampleBoard()) : bump()),
     history,

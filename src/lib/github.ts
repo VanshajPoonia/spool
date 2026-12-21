@@ -209,6 +209,18 @@ const SIZES: Record<Source, number> = {
   discussions: 15,
 };
 
+export const SOURCE_WORDS: Record<Source, string> = {
+  mine: "your PRs",
+  myIssues: "your issues",
+  review: "review requests",
+  assigned: "assignments",
+  mentions: "mentions",
+  commented: "threads you commented on",
+  incoming: "PRs on your repos",
+  recent: "recently closed PRs",
+  discussions: "discussions",
+};
+
 /* Searches run as three small parallel requests. */
 const GROUPS: Source[][] = [
   ["mine", "recent"],
@@ -229,7 +241,7 @@ function groupQuery(group: Source[]) {
   return `${fragments}\nquery Board(${vars}) {\n  ${body}\n  rateLimit { remaining limit resetAt cost }\n}`;
 }
 
-type SearchBlock = { nodes: (RawNode | RawDiscussion | Record<string, never>)[] };
+type SearchBlock = { nodes: (RawNode | RawDiscussion | Record<string, never> | null)[] };
 type Rate = { remaining: number; limit: number; resetAt: string; cost: number };
 
 export type RawBoard = {
@@ -308,10 +320,16 @@ export async function fetchBoard(token: string, login: string, opts: BoardOption
         ),
       )
         .then((data) => {
-          if (!rate || data.rateLimit.remaining < rate.remaining) rate = data.rateLimit;
+          if (data.rateLimit && (!rate || data.rateLimit.remaining < rate.remaining)) rate = data.rateLimit;
           for (const src of group) {
-            for (const n of data[src]?.nodes ?? []) {
-              if (!("id" in n) || !n.id) continue;
+            const block = data[src];
+            // GitHub can answer 200 with one search null and an error beside it.
+            if (!block) {
+              missing.push(src);
+              continue;
+            }
+            for (const n of block.nodes) {
+              if (!n || !("id" in n) || !n.id) continue;
               if (n.__typename === "Discussion" && (n as RawDiscussion).repository.isArchived) continue;
               const node = n.__typename === "Discussion" ? fromDiscussion(n as RawDiscussion) : (n as RawNode);
               const existing = byId.get(node.id);
@@ -331,6 +349,14 @@ export async function fetchBoard(token: string, login: string, opts: BoardOption
   );
   const failed = results.filter((r): r is PromiseRejectedResult => r.status === "rejected");
   if (failed.length === results.length) throw failed[0].reason;
+
+  // A search that failed says nothing about its threads, so keep them as last seen.
+  if (missing.length) {
+    for (const n of opts.previous?.nodes ?? []) {
+      if (!byId.has(n.id) && n.sources.some((x) => missing.includes(x))) byId.set(n.id, n);
+    }
+    if (!byId.size) throw new GitHubError("GitHub only answered part of the request. Try again in a minute.");
+  }
 
   // A thread that hasn't changed keeps the details read for it within the last half hour.
   const before = new Map((opts.previous?.nodes ?? []).map((n) => [n.id, n]));

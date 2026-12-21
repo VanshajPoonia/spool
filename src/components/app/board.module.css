@@ -342,7 +342,8 @@
   font-size: 13.5px;
 }
 
-.error button {
+.error button,
+.pending button {
   height: 30px;
   padding: 0 14px;
   border: 0;
@@ -620,6 +621,10 @@
   margin: 0 0 12px;
   color: var(--ink-3);
   font-size: 13px;
+}
+
+.pending button {
+  margin-left: 10px;
 }
 
 .note {
