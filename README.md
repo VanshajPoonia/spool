@@ -39,7 +39,7 @@ Open `/board?demo=1` to explore with sample data, or paste a GitHub token on the
 | Variable | Used for |
 | --- | --- |
 | `FLAGSMITH_SERVER_KEY` | A Flagsmith server-side environment key. Without it the landing page always shows the original hero and no test runs. |
-| `GITHUB_TOKEN` | Raises the rate limit for the server's GitHub searches: the landing page's live repo search (`/api/discover`) and guests' good first issues (`/api/first-issues`). Without it the server searches unauthenticated, 10 a minute for the whole site, and a busy minute shows "rate-limiting, try again in a minute". |
+| `GITHUB_TOKEN` | Raises the rate limit for the server's GitHub searches: the landing page's live repo search (`/api/discover`) and guests' good first issues (`/api/first-issues`). Without it the server searches unauthenticated, 10 a minute for the whole site, and a busy minute shows "rate-limiting, try again in a minute". Both routes search only the languages and topics in `src/lib/topics.ts`. A guest's other interests are searched from their own browser. |
 
 ## Deploy
 

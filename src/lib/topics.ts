@@ -15,3 +15,9 @@ export function topicQualifier(topic: string) {
   const t = topic.toLowerCase().trim();
   return isLanguage(t) ? `language:${t}` : `topic:${t}`;
 }
+
+/** The known names in a comma list from a URL: lowercased, no repeats, sorted, `max` at most. */
+export function pickKnown(raw: string | null, known: ReadonlySet<string>, max: number) {
+  const asked = (raw ?? "").split(",").map((t) => t.trim().toLowerCase());
+  return [...new Set(asked.filter((t) => known.has(t)))].slice(0, max).sort();
+}
