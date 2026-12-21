@@ -47,7 +47,7 @@ A policy can't cover everything. A script that runs on the page could still navi
 
 Some sources don't let browsers in, or need parsing: Google Summer of Code's program API, Y Combinator's apply page, the Product Hunt feed, a few program blogs. Spool's own routes fetch those, cache them for an hour, and give up on a slow source after 15 seconds. None of those requests carry your token.
 
-Guests without a token also get good first issues and young repos through the server, so they don't spend GitHub's 60 unauthenticated calls an hour on searches. The server can run those searches with a token of its own that has no scopes, and without one it searches unauthenticated.
+Guests without a token also get good first issues and young repos for common topics through the server, so they don't spend GitHub's 60 unauthenticated calls an hour on searches. The server can run those searches with a token of its own that has no scopes, and without one it searches unauthenticated.
 
 ## What it costs
 
