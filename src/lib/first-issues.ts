@@ -1,4 +1,3 @@
-import { isHuman } from "./classify";
 import type { FirstIssue } from "./github";
 import { MAINTAINER } from "./watch";
 
@@ -40,6 +39,9 @@ export type RawFirstIssue = Omit<FirstIssue, "comments"> & {
   timelineItems: { nodes: ({ source?: RawPr; subject?: RawPr } | null)[] };
 };
 
+// Stricter than the board's rule, which takes any name ending in "bot": someone called talbot can ask for an issue too.
+const isBot = (a: { __typename: string; login: string }) => a.__typename === "Bot" || /(\[bot\]|-bot)$/i.test(a.login);
+
 /*
  * No assignee, no open or merged PR, and nobody from outside the project in the comments. Any outside comment
  * counts, since "i want to work on this issue" comes in every wording and every language.
@@ -47,7 +49,7 @@ export type RawFirstIssue = Omit<FirstIssue, "comments"> & {
 function isUntouched(i: RawFirstIssue) {
   if (i.assignees.totalCount || i.comments.totalCount > i.comments.nodes.length) return false;
   // A deleted account has no author, and could have asked.
-  if (i.comments.nodes.some((c) => !c.author || (isHuman(c.author) && !MAINTAINER.has(c.authorAssociation)))) return false;
+  if (i.comments.nodes.some((c) => !c.author || (!isBot(c.author) && !MAINTAINER.has(c.authorAssociation)))) return false;
   // Six references is all Spool reads, so an older PR could be missing.
   if (i.timelineItems.nodes.length >= REFS) return false;
   return !i.timelineItems.nodes.some((e) => {
