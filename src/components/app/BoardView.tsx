@@ -14,6 +14,7 @@ import { prioRank, threadKey, type Prio } from "@/lib/plan";
 import { planStoreFor, setPrio, snooze, togglePin, updateSettings, useMeta, useSettings } from "@/lib/store";
 import { useBoard } from "./BoardProvider";
 import { FirstRun } from "./FirstRun";
+import { OPEN_THREAD } from "./openThread";
 import { TodayStrip } from "./Today";
 import { ThreadDetail } from "./ThreadDetail";
 import { ThreadRow } from "./ThreadRow";
@@ -268,26 +269,33 @@ export function BoardView() {
     },
     [see],
   );
-  const openThread = (t: Thread) => {
-    setSel(t.id);
-    see(t);
-  };
+  const open = useCallback(
+    (id: string) => {
+      setSel(id);
+      const t = threads.find((x) => x.id === id);
+      if (t) see(t);
+    },
+    [threads, see],
+  );
 
-  // Cmd+K opens a thread with /board#thread=<id>; pick it up on arrival or when the hash changes here.
+  // Cmd+K hands a thread over when the board is already up, and comes with /board#thread=<id> from anywhere else.
   useEffect(() => {
     const take = () => {
       const m = window.location.hash.match(/^#thread=(.+)$/);
       if (!m) return;
-      setSel(decodeURIComponent(m[1]));
+      open(decodeURIComponent(m[1]));
       window.history.replaceState(null, "", window.location.pathname + window.location.search);
     };
+    const handed = (e: Event) => open((e as CustomEvent<string>).detail);
     const t = window.setTimeout(take, 0);
     window.addEventListener("hashchange", take);
+    window.addEventListener(OPEN_THREAD, handed);
     return () => {
       window.clearTimeout(t);
       window.removeEventListener("hashchange", take);
+      window.removeEventListener(OPEN_THREAD, handed);
     };
-  }, []);
+  }, [open]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -485,7 +493,7 @@ export function BoardView() {
               </button>
             </p>
           )}
-          <TodayStrip onOpen={openThread} />
+          <TodayStrip onOpen={(t) => open(t.id)} />
           <div className={s.columns}>
             <Group
               title="Your move"

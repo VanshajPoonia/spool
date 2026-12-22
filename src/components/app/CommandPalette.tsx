@@ -9,6 +9,7 @@ import { FEEDBACK_URL } from "@/lib/site";
 import { planStoreFor, updateSettings, useMeta } from "@/lib/store";
 import { useBoard } from "./BoardProvider";
 import { NAV } from "./nav";
+import { openThread } from "./openThread";
 import s from "./palette.module.css";
 
 /*
@@ -99,7 +100,7 @@ export function CommandPalette() {
         title: t.title,
         sub: `${t.repo}#${t.num} · ${statusLabel(t.status)}`,
         onYou: t.next === "you",
-        run: go(`/board#thread=${encodeURIComponent(t.id)}`),
+        run: () => openThread(t.id, router.push),
       });
 
     const repos = new Set([...threads.map((t) => t.repo), ...(history?.prs ?? []).map((p) => p.repository.nameWithOwner)]);
