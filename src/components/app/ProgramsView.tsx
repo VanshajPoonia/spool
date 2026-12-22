@@ -180,7 +180,7 @@ export function ProgramsView({ data }: { data: Programs }) {
         <Countdown
           label={lfx?.text ?? "LFX Mentorship"}
           days={lfx && now ? daysUntil(lfx.date, now) : null}
-          sub={lfx ? `on ${fmtDate(lfx.date, true)}` : "next term not announced yet"}
+          sub={lfx ? `on ${fmtDate(lfx.date, true)}` : data.lfx.length ? "next term not announced yet" : "The LFX dates didn’t load just now."}
           href="https://mentorship.lfx.linuxfoundation.org/"
         />
       </div>
