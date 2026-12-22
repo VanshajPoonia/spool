@@ -32,7 +32,17 @@ const REVIEW: Record<string, string> = {
 
 const MERGE = { clean: "No conflicts", conflicts: "Conflicts with the base branch", unknown: "Not checked by GitHub yet" };
 
-export function ThreadDetail({ t, code, mode, now, onClose }: { t: Thread; code?: string; mode: Mode; now: number; onClose: () => void }) {
+type Props = {
+  t: Thread;
+  code?: string;
+  mode: Mode;
+  now: number;
+  /** 0 leaves focus where it is, and each new number takes it to Close */
+  focus?: number;
+  onClose: () => void;
+};
+
+export function ThreadDetail({ t, code, mode, now, focus = 1, onClose }: Props) {
   const auth = useAuth();
   const meta = useMeta();
   // The parent keys this component by thread id, so state starts fresh per thread.
@@ -73,8 +83,8 @@ export function ThreadDetail({ t, code, mode, now, onClose }: { t: Thread; code?
   }, [t.id, mode, auth]);
 
   useEffect(() => {
-    closeRef.current?.focus({ preventScroll: true });
-  }, [t.id]);
+    if (focus) closeRef.current?.focus({ preventScroll: true });
+  }, [t.id, focus]);
 
   const snoozedUntil = meta.snoozed[t.id] && Date.parse(meta.snoozed[t.id]) > now ? meta.snoozed[t.id] : undefined;
 
@@ -231,8 +241,10 @@ export function ThreadDetail({ t, code, mode, now, onClose }: { t: Thread; code?
         className={s.note}
         value={note}
         placeholder="e.g. waiting on the 2.0 release before pinging"
-        onChange={(e) => setNoteDraft(e.target.value)}
-        onBlur={() => setNote(t.id, note)}
+        onChange={(e) => {
+          setNoteDraft(e.target.value);
+          setNote(t.id, e.target.value);
+        }}
         rows={2}
       />
 

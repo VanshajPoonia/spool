@@ -172,8 +172,8 @@ function FilterMenu({
 }
 
 const SHORTCUTS: [string, string][] = [
-  ["j / k", "Next / previous thread"],
-  ["Enter", "Open details"],
+  ["j / k", "Next or previous thread, with its details"],
+  ["Enter", "Go into the details"],
   ["o", "Open on GitHub"],
   ["p", "Pin or unpin"],
   ["s", "Snooze until tomorrow"],
@@ -181,8 +181,12 @@ const SHORTCUTS: [string, string][] = [
   ["0", "Clear the priority"],
   ["/", "Filter"],
   ["Shift E", "Mark everything seen"],
-  ["Esc", "Close details"],
+  ["Esc", "Close details and go back to the row"],
 ];
+
+const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
+const rowButton = (id: string) => rowOf(id)?.querySelector<HTMLElement>(":scope > button") ?? null;
+const focusRow = (id: string) => rowButton(id)?.focus({ preventScroll: true });
 
 export function BoardView() {
   const { threads, fresh, loading, error, mode, now, refresh, seeAll, see, fetchedAt, codeFor, login, pending, missing, more } = useBoard();
@@ -200,6 +204,13 @@ export function BoardView() {
   const [repo, setRepo] = useState<string | null>(null);
   const [only, setOnly] = useState<Only>(null);
   const [sel, setSel] = useState<string | null>(null);
+  // Goes up each time focus should move into the details, and back to 0 while j and k walk the rows.
+  const [inside, setInside] = useState(0);
+  // The row to go back to, and where j and k carry on from once the details are closed.
+  const last = useRef<string | null>(null);
+  useEffect(() => {
+    if (sel) last.current = sel;
+  }, [sel]);
   const [help, setHelp] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -265,6 +276,7 @@ export function BoardView() {
   const select = useCallback(
     (t: Thread) => {
       setSel((cur) => (cur === t.id ? null : t.id));
+      setInside((n) => n + 1);
       see(t);
     },
     [see],
@@ -272,11 +284,16 @@ export function BoardView() {
   const open = useCallback(
     (id: string) => {
       setSel(id);
+      setInside((n) => n + 1);
       const t = threads.find((x) => x.id === id);
       if (t) see(t);
     },
     [threads, see],
   );
+  const close = useCallback(() => {
+    if (last.current) focusRow(last.current);
+    setSel(null);
+  }, []);
 
   // Cmd+K hands a thread over when the board is already up, and comes with /board#thread=<id> from anywhere else.
   useEffect(() => {
@@ -305,18 +322,22 @@ export function BoardView() {
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      const idx = sel ? order.findIndex((t) => t.id === sel) : -1;
-      const go = (i: number) => {
-        const t = order[Math.max(0, Math.min(order.length - 1, i))];
+      // Only the rows on screen, because a folded group's threads are in `order` too.
+      const drawn = order.filter((t) => rowOf(t.id));
+      const place = (id: string | null) => drawn.findIndex((t) => t.id === id);
+      const go = (t: Thread | undefined) => {
         if (!t) return;
         setSel(t.id);
+        setInside(0);
         see(t);
-        document.querySelector(`[data-id="${CSS.escape(t.id)}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        focusRow(t.id);
+        rowOf(t.id)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
       };
-      if (e.key === "j") go(idx + 1);
-      else if (e.key === "k") go(idx < 0 ? 0 : idx - 1);
-      else if (e.key === "Escape") setSel(null);
-      else if (e.key === "/") {
+      if (e.key === "j") go(drawn[Math.min(drawn.length - 1, place(sel ?? last.current) + 1)]);
+      else if (e.key === "k") go(drawn[Math.max(0, place(sel ?? last.current) - 1)]);
+      else if (e.key === "Escape") {
+        if (sel) close();
+      } else if (e.key === "/") {
         e.preventDefault();
         searchRef.current?.focus();
       } else if (e.key === "?") setHelp((h) => !h);
@@ -325,15 +346,24 @@ export function BoardView() {
         if (e.key === "o") {
           if (mode !== "sample") window.open(selected.url, "_blank", "noopener");
         } else if (e.key === "p") togglePin(selected.id);
-        else if (e.key === "s" && selected.next !== "done") snooze(selected.id, 1);
-        else if (e.key === "Enter") setSel(selected.id);
-        else if (e.key === "1" || e.key === "2" || e.key === "3") setPrio(planSt, threadKey(selected.id), Number(e.key) as Prio);
+        else if (e.key === "s" && selected.next !== "done") {
+          // Its neighbour now, because the row leaves the list the moment it is snoozed.
+          const at = place(selected.id);
+          const next = drawn[at + 1] ?? drawn[at - 1];
+          snooze(selected.id, 1);
+          if (at >= 0 && next) go(next);
+          else if (at >= 0) setSel(null);
+        } else if (e.key === "Enter" && (el === document.body || el === rowButton(selected.id))) {
+          // Without this the row's own click would close the details.
+          e.preventDefault();
+          setInside((n) => n + 1);
+        } else if (e.key === "1" || e.key === "2" || e.key === "3") setPrio(planSt, threadKey(selected.id), Number(e.key) as Prio);
         else if (e.key === "0") setPrio(planSt, threadKey(selected.id), null);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [order, sel, selected, see, seeAll, planSt, mode]);
+  }, [order, sel, selected, see, seeAll, close, planSt, mode]);
 
   const row = (t: Thread) => (
     <ThreadRow
@@ -556,7 +586,7 @@ export function BoardView() {
         </>
       )}
 
-      {selected && <ThreadDetail key={selected.id} t={selected} code={codeFor(selected.repo)} mode={mode} now={now} onClose={() => setSel(null)} />}
+      {selected && <ThreadDetail key={selected.id} t={selected} code={codeFor(selected.repo)} mode={mode} now={now} focus={inside} onClose={close} />}
     </div>
   );
 }
