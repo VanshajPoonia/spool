@@ -39,6 +39,11 @@
   letter-spacing: -0.024em;
 }
 
+/* it takes focus only so a screen reader starts at the answer */
+.title:focus {
+  outline: none;
+}
+
 .lede {
   max-width: 56ch;
   color: var(--ink-soft);

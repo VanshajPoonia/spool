@@ -5,10 +5,19 @@ import { StripButton } from "@/components/kit/Kit";
 import { parseLogin } from "@/lib/github";
 import s from "./moves.module.css";
 
-type Props = { label?: string; initial?: string; initialError?: string; quiet?: boolean };
+type Props = { label?: string; initial?: string; initialError?: string; quiet?: boolean; onAsk?: (login: string) => void };
+
+/* Next answers a Back press only for entries it made itself, and pushState goes through it where a hash link doesn't. */
+function goTo(login: string) {
+  const to = `/moves#${login}`;
+  if (window.location.pathname !== "/moves") return window.location.assign(to);
+  if (window.location.hash === `#${login}`) return;
+  window.history.pushState(null, "", to);
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+}
 
 /* The field has no name, so the browser can't put the username in a request to Spool even before the script loads. */
-export function UsernameForm({ label = "Your GitHub username", initial = "", initialError = "", quiet = false }: Props) {
+export function UsernameForm({ label = "Your GitHub username", initial = "", initialError = "", quiet = false, onAsk }: Props) {
   const id = useId();
   const [value, setValue] = useState(initial);
   const [error, setError] = useState(initialError);
@@ -17,7 +26,8 @@ export function UsernameForm({ label = "Your GitHub username", initial = "", ini
     e.preventDefault();
     const parsed = parseLogin(value);
     if ("error" in parsed) return setError(parsed.error);
-    window.location.assign(`/moves#${parsed.login}`);
+    onAsk?.(parsed.login);
+    goTo(parsed.login);
   }
 
   return (

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { Callsign, StripButton, StripLink } from "@/components/kit/Kit";
 import { Strip } from "@/components/kit/Strip";
 import { PrintText } from "@/components/print/PrintText";
@@ -33,20 +33,34 @@ export function MovesView() {
   const parsed = useMemo(() => (hash ? parseLogin(hash) : null), [hash]);
   const login = parsed && "login" in parsed ? parsed.login : null;
 
-  const [attempt, setAttempt] = useState(0);
+  const [again, setAgain] = useState({ login: "", times: 0 });
+  const attempt = again.login === login ? again.times : 0;
   const [load, setLoad] = useState<Load | null>(null);
   const key = `${login}:${attempt}`;
   const mine = load?.key === key ? load : null;
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const asked = useRef(false);
+  const retry = useCallback(() => {
+    asked.current = true;
+    setAgain((a) => ({ login: login ?? "", times: a.login === login ? a.times + 1 : 1 }));
+  }, [login]);
+  const onAsk = useCallback(
+    (name: string) => {
+      asked.current = true;
+      if (name === login) retry();
+    },
+    [login, retry],
+  );
 
   useEffect(() => {
     if (!login) return;
     let alive = true;
+    const leave = new AbortController();
     const put = (l: Omit<Load, "key">) => alive && setLoad({ key, ...l });
     const saved = publicBoardStore.read().board;
     const previous = saved?.login.toLowerCase() === login.toLowerCase() ? saved : null;
-    const fresh = previous && !previous.limited && !previous.missing.length && attempt === 0 && Date.now() - Date.parse(previous.at) < FRESH;
-    (fresh ? Promise.resolve(previous) : fetchPublicBoard(previous?.login ?? login, { staleDays, previous, onProgress: (read, of) => put({ step: [read, of] }) }))
+    const fresh = previous && !previous.limited && !previous.failed && !previous.missing.length && attempt === 0 && Date.now() - Date.parse(previous.at) < FRESH;
+    (fresh ? Promise.resolve(previous) : fetchPublicBoard(previous?.login ?? login, { staleDays, previous, signal: leave.signal, onProgress: (read, of) => put({ step: [read, of] }) }))
       .then((board) => {
         if (!alive) return;
         publicBoardStore.write({ board });
@@ -55,12 +69,22 @@ export function MovesView() {
       .catch((e) => put({ error: e instanceof Error ? e.message : "Couldn't read GitHub just now.", unknown: e instanceof GitHubError && e.status === 422 }));
     return () => {
       alive = false;
+      leave.abort();
     };
   }, [login, attempt, key, staleDays]);
 
   const board = mine?.board;
   const out = board && now ? nextMoves(board, staleDays, now) : null;
   const n = out?.top.length ?? 0;
+  const answered = !!login && (!!mine?.error || !!out);
+  const headline = board && out ? headlineFor(board, out) : "";
+
+  // The button they pressed is gone by now, so take them to the answer.
+  useEffect(() => {
+    if (!answered || !asked.current) return;
+    asked.current = false;
+    heading.current?.focus();
+  }, [answered, key]);
   const face = mine?.error ? FACES.sad : !login ? FACES.watch : !out ? FACES.focus : n ? FACES.wink : FACES.glad;
 
   return (
@@ -71,15 +95,21 @@ export function MovesView() {
           <span>Spool</span>
         </Link>
       </header>
+      {/* always here, because a live region that arrives with its words already in it is often not read out */}
+      <p className="sr-only" role="status">
+        {!login || mine?.error ? "" : headline || `Reading ${login}'s pull requests from GitHub.`}
+      </p>
 
       {!login ? (
         <section className={s.ask}>
           <h1 className={s.title}>Your next three moves on GitHub.</h1>
-          <UsernameForm key={hash ?? ""} initial={hash ?? ""} initialError={parsed && "error" in parsed ? parsed.error : ""} />
+          <UsernameForm key={hash ?? ""} initial={hash ?? ""} initialError={parsed && "error" in parsed ? parsed.error : ""} onAsk={onAsk} />
         </section>
       ) : mine?.error ? (
         <section className={s.ask}>
-          <h1 className={s.title}>Couldn&rsquo;t read @{login}&rsquo;s pull requests.</h1>
+          <h1 ref={heading} tabIndex={-1} className={s.title}>
+            Couldn&rsquo;t read @{login}&rsquo;s pull requests.
+          </h1>
           <p className={s.lede} role="alert">
             {mine.error}
           </p>
@@ -89,12 +119,12 @@ export function MovesView() {
             </StripButton>
           </div>
           {/* one main action: a name GitHub doesn't have needs another name, anything else needs another try */}
-          <UsernameForm label="Or try another username" quiet={!mine.unknown} />
+          <UsernameForm label="Or try another username" quiet={!mine.unknown} onAsk={onAsk} />
         </section>
       ) : !out || !board ? (
         <section className={s.ask}>
           <h1 className={s.title}>Three moves for @{login}</h1>
-          <p className={s.lede} role="status">
+          <p className={s.lede}>
             <span className="shimmer">{mine?.step?.[1] ? `Read ${mine.step[0]} of ${mine.step[1]} threads…` : "Finding open pull requests…"}</span>
           </p>
           <ol className={s.moves} aria-hidden="true">
@@ -104,7 +134,7 @@ export function MovesView() {
           </ol>
         </section>
       ) : (
-        <Result board={board} out={out} now={now!} retry={retry} />
+        <Result board={board} out={out} now={now!} retry={retry} headline={headline} heading={heading} />
       )}
     </main>
   );
@@ -112,12 +142,24 @@ export function MovesView() {
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-function Result({ board, out, now, retry }: { board: PublicBoard; out: ReturnType<typeof nextMoves>; now: number; retry: () => void }) {
-  const n = out.top.length;
-  const unknown = out.unread + out.unlisted;
+type Out = ReturnType<typeof nextMoves>;
+
+const unknownIn = (out: Out) => out.unread + out.unlisted;
+/* A search GitHub cut short can't back "nothing is waiting". */
+const cutShort = (board: PublicBoard) => (board.total > 0 ? board.missing.length > 0 : board.missing.includes("some open PRs"));
+
+function headlineFor(board: PublicBoard, out: Out) {
   const who = `@${board.login}`;
-  // a search GitHub cut short can't back "nothing is waiting"
-  const cut = board.total > 0 ? board.missing.length > 0 : board.missing.includes("some open PRs");
+  if (out.top.length) return `${WORDS[out.top.length]} for ${who}`;
+  return unknownIn(out) || cutShort(board) ? `No clear move for ${who}` : `Nothing is waiting on ${who}`;
+}
+
+type ResultProps = { board: PublicBoard; out: Out; now: number; retry: () => void; headline: string; heading: RefObject<HTMLHeadingElement | null> };
+
+function Result({ board, out, now, retry, headline, heading }: ResultProps) {
+  const n = out.top.length;
+  const unknown = unknownIn(out);
+  const cut = cutShort(board);
   const facts = [
     out.more && `${plural(out.more, "more move")} after these`,
     out.them && `${out.them} waiting on someone else`,
@@ -126,7 +168,9 @@ function Result({ board, out, now, retry }: { board: PublicBoard; out: ReturnTyp
   ].filter(Boolean);
   return (
     <section className={s.ask}>
-      <h1 className={s.title}>{n ? `${WORDS[n]} for ${who}` : unknown || cut ? `No clear move for ${who}` : `Nothing is waiting on ${who}`}</h1>
+      <h1 ref={heading} tabIndex={-1} className={s.title}>
+        {headline}
+      </h1>
       {n > 0 ? (
         <ol className={s.moves}>
           {out.top.map((m) => (
@@ -158,13 +202,16 @@ function Result({ board, out, now, retry }: { board: PublicBoard; out: ReturnTyp
               ? "Nothing in what GitHub answered. This isn't the whole picture."
               : board.total === 0
                 ? "There are no open pull requests on other people's public repos."
-                : "Every pull request active in the last 90 days is with someone else."}
+                : out.them
+                  ? "Every pull request active in the last 90 days is with someone else."
+                  : "No pull request was active in the last 90 days."}
         </p>
       )}
       {facts.length > 0 && <p className={s.facts}>{facts.join(" · ")}</p>}
-      {(board.limited || board.missing.length > 0) && (
-        <p className={s.facts} role="status">
-          {board.limited && "GitHub's hourly allowance without a token ran out. It covers everyone on your network. "}
+      {(board.limited || board.failed > 0 || board.missing.length > 0) && (
+        <p className={s.facts}>
+          {board.limited && "GitHub stopped answering without a token. Its limit covers everyone on your network. "}
+          {board.failed > 0 && `GitHub didn't answer for ${plural(board.failed, "thread")}. Check again in a minute. `}
           {board.missing.length > 0 && `GitHub didn't answer fully about ${board.missing.join(", ")}.`}
         </p>
       )}
