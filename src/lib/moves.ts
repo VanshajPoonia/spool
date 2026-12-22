@@ -72,6 +72,28 @@ export function nextMoves(board: PublicBoard, staleDays: number, now: number) {
   };
 }
 
+export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+const LISTED = 30;
+
+/** The lists under the moves. `rest` is how many a list counts and doesn't show, `cut` says GitHub's own list stopped at 100. */
+export function prGroups(board: PublicBoard, out: ReturnType<typeof nextMoves>) {
+  const { lists } = out;
+  const unread = out.unread + out.unlisted;
+  const groups = [
+    { id: "later", name: `${plural(out.more, "more move")} after these`, count: out.more, prs: lists.later, cut: false },
+    { id: "them", name: `${out.them} waiting on someone else`, count: out.them, prs: lists.them, cut: false },
+    { id: "cold", name: `${out.cold} untouched for over 90 days`, count: out.cold, prs: lists.cold, cut: false },
+    { id: "unread", name: `${unread} not read`, count: unread, prs: lists.unread, cut: out.unlisted > 0 && board.prs.length >= 100 },
+  ].filter((g) => g.count > 0);
+  // With no move to show, the first list opens by itself.
+  const first = out.top.length ? undefined : groups.find((g) => g.prs.length > 0);
+  return groups.map(({ count, ...g }) => {
+    const prs = g.prs.slice(0, LISTED);
+    return { ...g, prs, rest: prs.length ? count - prs.length : 0, open: g.id === first?.id };
+  });
+}
+
 const DAY = 86400000;
 const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
 

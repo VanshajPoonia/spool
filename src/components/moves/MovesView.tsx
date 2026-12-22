@@ -10,9 +10,9 @@ import { ago } from "@/lib/classify";
 import { FACES } from "@/lib/faces";
 import { GitHubError, parseLogin } from "@/lib/github";
 import { movesReminder, saveIcs } from "@/lib/ics";
-import { nextMoves, sinceLine, type Move } from "@/lib/moves";
+import { nextMoves, plural, prGroups, sinceLine, type Move } from "@/lib/moves";
 import { paceLine, type Pace } from "@/lib/pace";
-import { fetchPaces, fetchPublicBoard, type PublicBoard, type PublicPr } from "@/lib/public-board";
+import { fetchPaces, fetchPublicBoard, type PublicBoard } from "@/lib/public-board";
 import { publicBoardStore, saveBoard, useSettings } from "@/lib/store";
 import { useNow } from "@/lib/time";
 import { UsernameForm } from "./UsernameForm";
@@ -149,8 +149,6 @@ export function MovesView() {
   );
 }
 
-const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
-
 type Out = ReturnType<typeof nextMoves>;
 
 const unknownIn = (out: Out) => out.unread + out.unlisted;
@@ -166,22 +164,19 @@ function headlineFor(board: PublicBoard, out: Out) {
 /* Only a merge or a reply worth asking for raises "is this silence normal here?" */
 const waits = (m: Move) => m.kind === "merge" || m.kind === "ask";
 
-const LISTED = 30;
-type PrGroupProps = { name: string; count: number; prs: PublicPr[]; cut?: boolean; open: boolean; now: number };
+type PrGroupProps = Omit<ReturnType<typeof prGroups>[number], "id"> & { now: number };
 
-/* The PRs behind one count, as links. `cut` says GitHub's own list stopped at 100. */
-function PrGroup({ name, count, prs, cut, open, now }: PrGroupProps) {
-  const shown = prs.slice(0, LISTED);
-  const rest = shown.length ? count - shown.length : 0;
+/* The PRs behind one count, as links. */
+function PrGroup({ name, prs, rest, cut, open, now }: PrGroupProps) {
   return (
     <details className={s.group} open={open}>
       <summary>
         <ChevronDown size={16} aria-hidden="true" />
         {name}
       </summary>
-      {shown.length > 0 && (
+      {prs.length > 0 && (
         <ul>
-          {shown.map(({ node }) => {
+          {prs.map(({ node }) => {
             const days = Math.floor((now - Date.parse(node.updatedAt)) / 86400000);
             return (
               <li key={node.id}>
@@ -222,15 +217,7 @@ function Result({ board, earlier, out, now, retry, headline, heading }: ResultPr
     void fetchPaces(repos.split(" "), { signal: leave.signal, onPace: (repo, pace) => setPaces((all) => ({ ...all, [repo]: pace })) });
     return () => leave.abort();
   }, [repos]);
-  const { lists } = out;
-  const groups = [
-    { id: "later", name: `${plural(out.more, "more move")} after these`, count: out.more, prs: lists.later },
-    { id: "them", name: `${out.them} waiting on someone else`, count: out.them, prs: lists.them },
-    { id: "cold", name: `${out.cold} untouched for over 90 days`, count: out.cold, prs: lists.cold },
-    { id: "unread", name: `${unknown} not read`, count: unknown, prs: lists.unread, cut: out.unlisted > 0 && board.prs.length >= 100 },
-  ].filter((g) => g.count > 0);
-  // With no move to show, the first list opens by itself.
-  const first = n ? -1 : groups.findIndex((g) => g.prs.length > 0);
+  const groups = prGroups(board, out);
   return (
     <section className={s.ask}>
       <h1 ref={heading} tabIndex={-1} className={s.title}>
@@ -278,8 +265,8 @@ function Result({ board, earlier, out, now, retry, headline, heading }: ResultPr
       )}
       {groups.length > 0 && (
         <div className={s.groups}>
-          {groups.map(({ id, ...g }, i) => (
-            <PrGroup key={id} {...g} open={i === first} now={now} />
+          {groups.map(({ id, ...g }) => (
+            <PrGroup key={id} {...g} now={now} />
           ))}
         </div>
       )}
