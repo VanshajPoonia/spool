@@ -587,10 +587,13 @@ async function firstIssuesFor(lang: string): Promise<{ issues: FirstIssue[]; at:
 
 export type FirstIssues = { issues: FirstIssue[]; live: boolean; fetchedAt: string };
 
-export async function firstIssues(langs: string[]): Promise<FirstIssues> {
+/** `whole` when every language answered. An empty list is only believed then, so a failed search never reads as nothing to list. */
+export async function firstIssues(langs: string[]): Promise<FirstIssues & { whole: boolean }> {
   const results = await Promise.all(langs.slice(0, 3).map((l) => firstIssuesFor(l).catch(() => null)));
   const lists = results.filter((r) => r !== null);
   // The oldest check, so the time on screen is true of every issue.
   const at = lists.map((l) => l.at).sort()[0] ?? new Date().toISOString();
-  return { issues: pickFirstIssues(lists.map((l) => l.issues)), live: lists.length > 0, fetchedAt: at };
+  const issues = pickFirstIssues(lists.map((l) => l.issues));
+  const whole = lists.length === results.length;
+  return { issues, live: whole || issues.length > 0, fetchedAt: at, whole };
 }
