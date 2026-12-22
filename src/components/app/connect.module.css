@@ -1,4 +1,4 @@
-/* The bay before a token: an empty state with the way in, set in the middle of the panel. */
+/* A page before a token: the way in, set in the middle of the panel. */
 .wrap {
   display: grid;
   gap: 28px;
@@ -71,7 +71,9 @@
   background: color-mix(in oklab, var(--ink) 88%, var(--console));
 }
 
-.sample {
+.quiet {
+  display: inline-flex;
+  align-items: center;
   height: 36px;
   padding: 0 16px;
   border: 0;
@@ -81,9 +83,35 @@
   color: var(--ink);
   font-size: 14px;
   font-weight: 500;
+  text-decoration: none;
   transition: background-color var(--dur-quick) var(--ease-quad);
 }
 
-.sample:hover {
+.quiet:hover {
   background: var(--quiet-bg-hover);
+}
+
+.dates {
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.dates a {
+  color: var(--ink);
+  text-underline-offset: 3px;
+}
+
+/* the second way in, under its own small heading */
+.token {
+  margin: 12px 0 -12px;
+  font-size: 17px;
+  font-weight: 510;
+  letter-spacing: -0.012em;
+}
+
+@media (max-width: 900px) {
+  .wrap {
+    padding: 32px 16px 72px;
+  }
 }

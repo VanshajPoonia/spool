@@ -364,7 +364,7 @@ export function SettingsView() {
         <section className={p.panel}>
           <div className={p.panelHead}>
             <h2>Deadlines you follow</h2>
-            <p>Within 14 days they show on the board, next to your orgs&rsquo; dates. With notifications on, you get one at 7 days and at 1 day.</p>
+            <p>Within 14 days they show at the top of your Bay, next to your orgs&rsquo; dates. With notifications on, you get one at 7 days and at 1 day.</p>
           </div>
           <CalendarButton />
           <div className={s.toggles}>
