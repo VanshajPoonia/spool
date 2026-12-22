@@ -10,6 +10,8 @@ type Props = { label?: string; initial?: string; initialError?: string; quiet?: 
 /* Next answers a Back press only for entries it made itself, and pushState goes through it where a hash link doesn't. */
 function goTo(login: string) {
   const to = `/moves#${login}`;
+  // A full load, because the browser drops what follows the # before it asks Spool for the page.
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
   if (window.location.pathname !== "/moves") return window.location.assign(to);
   if (window.location.hash === `#${login}`) return;
   window.history.pushState(null, "", to);
