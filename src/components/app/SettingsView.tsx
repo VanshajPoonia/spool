@@ -235,12 +235,12 @@ function Memory({ guest }: { guest: boolean }) {
 function CalendarButton() {
   const all = useAllDeadlines();
   return (
-    <div className={s.row}>
+    <div className={`${s.row} ${s.calendar}`}>
       <button type="button" className={p.btn} onClick={() => downloadIcs(all)} disabled={!all.length}>
         <CalendarPlus size={16} aria-hidden="true" />
         Download calendar file
       </button>
-      <span className={p.muted}>{all.length ? `${all.length} ${all.length === 1 ? "date" : "dates"}, as all-day events. Import it again to update them.` : "Nothing to add yet: follow a program or give an org a date."}</span>
+      <p className={p.muted}>{all.length ? `${all.length} ${all.length === 1 ? "date" : "dates"}, as all-day events. Import it again to update them.` : "Nothing to add yet: follow a program or give an org a date."}</p>
     </div>
   );
 }

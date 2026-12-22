@@ -180,6 +180,15 @@
   gap: 18px;
 }
 
+.row + .toggles {
+  margin-top: 20px;
+}
+
+.calendar {
+  align-items: center;
+  column-gap: 12px;
+}
+
 .toggles button {
   display: inline-flex;
   align-items: center;
