@@ -19,13 +19,16 @@ const five = (took: number) => Array.from({ length: 5 }, () => merged(took));
 type Fake = { items?: (repo: string) => MergedPr[]; status?: (repo: string) => number; total?: number; cut?: boolean };
 const realFetch = globalThis.fetch;
 let asked: string[] = [];
+let urls: string[] = [];
 
 function fakeGitHub(f: Fake = {}) {
   asked = [];
+  urls = [];
   globalThis.fetch = (async (input: string) => {
     const q = new URL(input).searchParams.get("q")!;
     const repo = q.match(/repo:(\S+)/)![1];
     asked.push(q);
+    urls.push(input);
     const status = f.status?.(repo) ?? 200;
     if (status === 0) throw new TypeError("fetch failed");
     if (status !== 200) return new Response("{}", { status });
@@ -65,6 +68,7 @@ test("under five outside merges says nothing", () => {
 
 test("the line says what was measured, for one day, none and many", () => {
   const line = (days: number, open: number) => paceLine({ merged: 9, days }, ago(open), NOW);
+  assert.match(line(6, 20.6), /open for 20 days/, "whole days, like the line above it");
   assert.equal(line(6, 21), "Outside PRs merged here in the last 90 days took a median of 6 days. This one has been open for 21 days.");
   assert.equal(line(1, 1), "Outside PRs merged here in the last 90 days took a median of 1 day. This one has been open for 1 day.");
   assert.equal(line(0, 0), "Outside PRs merged here in the last 90 days took a median of less than a day. This one has been open for less than a day.");
@@ -124,6 +128,34 @@ test("nothing is asked when GitHub has said no searches are left", async () => {
   }
 });
 
+test("the next look at a board always has its four searches left", async () => {
+  const resetAt = new Date(Date.now() + 60e3).toISOString();
+  const left = (remaining: number) => noteUsage("guest", "search", { remaining, limit: 10, resetAt });
+  try {
+    for (const [remaining, searches] of [[6, 2], [5, 1], [4, 0]]) {
+      paceStore.clear();
+      left(remaining);
+      fakeGitHub();
+      const answer = globalThis.fetch;
+      globalThis.fetch = (async (input: string) => {
+        left(remaining - asked.length - 1);
+        return answer(input);
+      }) as typeof fetch;
+      await paces(["quarry-db/a", "quarry-db/b", "quarry-db/c"], Date.now());
+      assert.equal(asked.length, searches, `${remaining} left`);
+    }
+  } finally {
+    left(10);
+  }
+});
+
+test("the merges asked for are the latest hundred", async () => {
+  fakeGitHub();
+  await paces(["quarry-db/quarry"]);
+  const { searchParams } = new URL(urls[0]);
+  assert.deepEqual(["per_page", "sort", "order"].map((k) => searchParams.get(k)), ["100", "updated", "desc"]);
+});
+
 test("a busy repo is measured on the merges read, and a search cut short says nothing", async () => {
   fakeGitHub({ total: 400 });
   assert.equal((await paces(["quarry-db/quarry"]))["quarry-db/quarry"].capped, true);
@@ -137,6 +169,10 @@ test("leaving the page asks for no more", async () => {
   fakeGitHub();
   const leave = new AbortController();
   await fetchPaces(["quarry-db/a", "quarry-db/b"], { now: NOW, signal: leave.signal, onPace: () => leave.abort() });
+  assert.equal(asked.length, 1);
+  const late = new AbortController();
+  fakeGitHub({ items: () => (late.abort(), five(6)) });
+  await fetchPaces(["quarry-db/c"], { now: NOW, signal: late.signal, onPace: () => assert.fail("told a page that was left") });
   assert.equal(asked.length, 1);
 });
 

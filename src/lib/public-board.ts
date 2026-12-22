@@ -221,7 +221,10 @@ async function fetchPace(repo: string, now: number): Promise<Pace | null> {
 
 type PaceOptions = { now?: number; signal?: AbortSignal; onPace: (repo: string, pace: Pace) => void };
 
-/* One repo at a time, kept for a day. A guest gets few searches a minute, so the first refusal ends the asking. */
+/** What reading a board takes. Without them a red check goes unseen and the move is wrong. */
+const BOARD_SEARCHES = 4;
+
+/* One repo at a time, kept for a day. The next board keeps its searches, and the first refusal ends the asking. */
 export async function fetchPaces(repos: string[], { now = Date.now(), signal, onPace }: PaceOptions) {
   let refused = false;
   for (const repo of new Set(repos)) {
@@ -229,7 +232,7 @@ export async function fetchPaces(repos: string[], { now = Date.now(), signal, on
     const kept = paceStore.read()[repo.toLowerCase()];
     let pace = kept && now - Date.parse(kept.at) < DAY ? kept.pace : undefined;
     if (pace === undefined) {
-      if (refused || windowLeft(readUsage()["guest:search"], now)?.remaining === 0) continue;
+      if (refused || (windowLeft(readUsage()["guest:search"], now)?.remaining ?? Infinity) <= BOARD_SEARCHES) continue;
       try {
         pace = await fetchPace(repo, now);
       } catch (e) {
@@ -238,6 +241,6 @@ export async function fetchPaces(repos: string[], { now = Date.now(), signal, on
         continue;
       }
     }
-    if (pace) onPace(repo, pace);
+    if (pace && !signal?.aborted) onPace(repo, pace);
   }
 }

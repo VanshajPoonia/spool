@@ -29,9 +29,10 @@ export function paceOf(items: MergedPr[]): Pace | null {
   return { merged: days.length, days: Math.round(days.length % 2 ? days[mid] : (days[mid - 1] + days[mid]) / 2) };
 }
 
+/* Days open are cut to whole days, as in the line above this one. */
 const span = (days: number) => (days < 1 ? "less than a day" : days === 1 ? "1 day" : `${days} days`);
 
 export function paceLine(pace: Pace, createdAt: string, now: number) {
   const which = pace.capped ? "Recently merged outside PRs here" : "Outside PRs merged here in the last 90 days";
-  return `${which} took a median of ${span(pace.days)}. This one has been open for ${span(Math.round((now - Date.parse(createdAt)) / DAY))}.`;
+  return `${which} took a median of ${span(pace.days)}. This one has been open for ${span(Math.floor((now - Date.parse(createdAt)) / DAY))}.`;
 }
