@@ -8,6 +8,7 @@ import type { Source } from "./github";
 import type { OrgPlan } from "./orgs";
 import type { RepoCheck } from "./outsider";
 import type { LogPr } from "./logbook";
+import type { Pace } from "./pace";
 import { EMPTY_PLAN, SAMPLE_PLAN, taskKey, type Col, type Plan, type Prio } from "./plan";
 import type { PublicBoard } from "./public-board";
 import { watchKey, type WatchedIssue, type WatchItem } from "./watch";
@@ -303,6 +304,21 @@ export const watchCacheStore = createStore<{ who: string | null; at: string | nu
 
 export const publicBoardStore = createStore<{ board: PublicBoard | null }>("spool:moves", { board: null });
 
+/* ---------- how long outside PRs take to merge in a repo, kept a day so it costs one search ---------- */
+
+type PaceEntry = { at: string; pace: Pace | null };
+export const paceStore = createStore<Record<string, PaceEntry>>("spool:pace", {});
+
+export function savePace(repo: string, entry: PaceEntry) {
+  paceStore.update((all) => {
+    // Keep the 30 most recent, so the store stays small.
+    const kept = Object.entries({ ...all, [repo.toLowerCase()]: entry })
+      .sort((a, b) => b[1].at.localeCompare(a[1].at))
+      .slice(0, 30);
+    return Object.fromEntries(kept);
+  });
+}
+
 /* ---------- the last Following checks, so a revisit within 15 minutes costs nothing ---------- */
 
 type FollowRun = { at: string; results: Record<string, FollowIssue[]>; failed: string[] };
@@ -491,6 +507,7 @@ export function wipeAll() {
   cacheStore.clear();
   watchCacheStore.clear();
   publicBoardStore.clear();
+  paceStore.clear();
   changesStore.clear();
   followCacheStore.clear();
   repoCheckStore.clear();

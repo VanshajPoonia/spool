@@ -5,6 +5,8 @@
 
 import { isHuman } from "./classify";
 import { GitHubError, guestGet, guestLeft, guestSearch, lastPage, type RawNode, type Source } from "./github";
+import { paceOf, type MergedPr, type Pace } from "./pace";
+import { paceStore, readUsage, savePace, windowLeft } from "./store";
 
 const DAY = 86400000;
 /** GitHub allows 60 reads an hour per network. One visit reads this many threads at most, with two calls for a long one. */
@@ -109,11 +111,11 @@ export function pickReads(prs: PublicPr[], staleDays: number, now: number, max =
   return [...back, ...newest, ...quiet.slice(0, left - newest.length)];
 }
 
-async function searchPrs(q: string) {
+async function searchPrs<T = RestPr>(q: string) {
   const res = await guestSearch(`/search/issues?q=${encodeURIComponent(q)}&per_page=100&sort=updated&order=desc`);
   if (res.status === 422) throw new GitHubError("GitHub has no public account with that username.", 422);
   if (!res.ok) throw new GitHubError(`GitHub answered ${res.status}. Try again in a minute.`, res.status);
-  return (await res.json()) as { total_count: number; incomplete_results: boolean; items: RestPr[] };
+  return (await res.json()) as { total_count: number; incomplete_results: boolean; items: T[] };
 }
 
 const GONE = [404, 410, 451];
@@ -204,4 +206,38 @@ export async function fetchPublicBoard(login: string, { staleDays, previous, onP
   }
   const limited = refused || allowed.length < want.length;
   return { login, at: new Date(now).toISOString(), total: all.value.total_count, prs, missing, limited, failed };
+}
+
+/* One search. A search GitHub cut short isn't kept, because the median of part of it could be anything. */
+async function fetchPace(repo: string, now: number): Promise<Pace | null> {
+  const since = new Date(now - COLD_DAYS * DAY).toISOString().slice(0, 10);
+  const res = await searchPrs<MergedPr>(`repo:${repo} is:pr is:merged merged:>${since}`);
+  if (res.incomplete_results) return null;
+  const found = paceOf(res.items);
+  const pace: Pace | null = found && res.total_count > res.items.length ? { ...found, capped: true } : found;
+  savePace(repo, { at: new Date(now).toISOString(), pace });
+  return pace;
+}
+
+type PaceOptions = { now?: number; signal?: AbortSignal; onPace: (repo: string, pace: Pace) => void };
+
+/* One repo at a time, kept for a day. A guest gets few searches a minute, so the first refusal ends the asking. */
+export async function fetchPaces(repos: string[], { now = Date.now(), signal, onPace }: PaceOptions) {
+  let refused = false;
+  for (const repo of new Set(repos)) {
+    if (signal?.aborted) return;
+    const kept = paceStore.read()[repo.toLowerCase()];
+    let pace = kept && now - Date.parse(kept.at) < DAY ? kept.pace : undefined;
+    if (pace === undefined) {
+      if (refused || windowLeft(readUsage()["guest:search"], now)?.remaining === 0) continue;
+      try {
+        pace = await fetchPace(repo, now);
+      } catch (e) {
+        // No line is how a failure looks here. Only a refusal changes what is asked next.
+        refused = e instanceof GitHubError && (e.status === 403 || e.status === 429);
+        continue;
+      }
+    }
+    if (pace) onPace(repo, pace);
+  }
 }
