@@ -8,7 +8,7 @@ import { FACES } from "@/lib/faces";
 import { newsFrom } from "@/lib/feeds";
 import type { Programs as ProgramsData } from "@/lib/programs";
 import { fmtDate, useNow } from "@/lib/time";
-import { contributorDates, daysUntil, gsocNext, gsocPhase, type ProgramDates, ycClosed, ycDeadline } from "@/lib/program-dates";
+import { contributorDates, daysUntil, gsocNext, gsocPhase, inDays, type ProgramDates, ycClosed, ycDays } from "@/lib/program-dates";
 import { LiveTag } from "./LiveTag";
 import { useSectionFace } from "./mood";
 import { SectionHead } from "./SectionHead";
@@ -39,7 +39,7 @@ function DaysBox({ days }: { days: number | null }) {
   return (
     <span className={s.days}>
       <PrintText key={v.length} value={v} length={v.length} introOnView label={days === null ? "Date not set" : undefined} />
-      <span>{days === 1 ? "day" : "days"}</span>
+      <span>{days === 0 ? "today" : days === 1 ? "day" : "days"}</span>
     </span>
   );
 }
@@ -52,7 +52,6 @@ export function Programs({ data, dates }: { data: ProgramsData; dates: ProgramDa
   const g = data.gsoc;
   const next = g && now ? gsocNext(g, now) : null;
   const yc = data.yc;
-  const ycDay = yc && now ? ycDeadline(yc, now) : null;
   const closed = !!yc && ycClosed(yc, now);
   const lfx = contributorDates(dates, now ?? Date.parse(dates.at)).find((x) => x.program === "LFX Mentorship");
   const [feed, setFeed] = useState<"programs" | "launches">("programs");
@@ -73,7 +72,7 @@ export function Programs({ data, dates }: { data: ProgramsData; dates: ProgramDa
       program: "Y Combinator",
       href: yc.applyUrl,
       event: closed ? `${yc.batch}: applications closed` : `${yc.batch}: applications close`,
-      days: closed || !ycDay || !now ? null : daysUntil(ycDay.toISOString(), now),
+      days: now ? ycDays(yc, now) : null,
       date: closed ? `Closed ${yc.deadline}` : yc.deadline,
       detail: (
         <>
@@ -136,7 +135,7 @@ export function Programs({ data, dates }: { data: ProgramsData; dates: ProgramDa
                   href={e.href}
                   external
                   data={{ "data-wrap-title": "", "data-wrap-note": "" }}
-                  label={`${e.event}, ${e.date}${e.days !== null ? `, in ${e.days} days` : ""}. Opens ${e.program}.`}
+                  label={`${e.event}, ${e.date}${e.days !== null ? `, ${inDays(e.days)}` : ""}. Opens ${e.program}.`}
                 />
               </li>
             ))}

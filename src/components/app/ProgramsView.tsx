@@ -6,7 +6,7 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { PrintText } from "@/components/print/PrintText";
 import { fetchOctober, fetchOctoberPublic, parseLogin, type OctoberPr } from "@/lib/github";
 import { orgList } from "@/lib/gsoc";
-import { contributorDates, daysUntil, gsocNext, gsocPhase, gsocStations, orgsOutText, programDates, ycClosed, ycDeadline } from "@/lib/program-dates";
+import { contributorDates, daysUntil, gsocNext, gsocPhase, gsocStations, orgsOutText, programDates, ycClosed, ycDays } from "@/lib/program-dates";
 import { CATALOG } from "@/lib/catalog";
 import { newsFrom } from "@/lib/feeds";
 import { matchOrg, tagMatches, words } from "@/lib/interests";
@@ -49,7 +49,7 @@ function Countdown({ label, days, sub, href }: { label: string; days: number | n
       <span className={s.cdLabel}>{label}</span>
       <div className={s.cdRow}>
         <PrintText value={days === null ? "--" : String(Math.max(0, days))} length={3} intro label={days === null ? "" : undefined} />
-        <span className={s.cdUnit}>{days === 1 ? "day" : "days"}</span>
+        <span className={s.cdUnit}>{days === 0 ? "today" : days === 1 ? "day" : "days"}</span>
       </div>
       <span className={s.cdSub}>
         {sub}
@@ -85,7 +85,6 @@ export function ProgramsView({ data }: { data: Programs }) {
   const yc = data.yc;
   const lfx = contributorDates(programDates(data), now ?? Date.parse(data.fetchedAt)).find((x) => x.program === "LFX Mentorship");
   const next = g && now ? gsocNext(g, now) : null;
-  const ycDay = yc && now ? ycDeadline(yc, now) : null;
   const closed = !!yc && ycClosed(yc, now);
 
   useEffect(() => {
@@ -168,7 +167,7 @@ export function ProgramsView({ data }: { data: Programs }) {
       <div className={s.cds}>
         <Countdown
           label={yc ? `YC ${yc.batch}${closed ? ": applications closed" : ""}` : "Y Combinator"}
-          days={ycDay && now && !closed ? daysUntil(ycDay.toISOString(), now) : null}
+          days={yc && now ? ycDays(yc, now) : null}
           sub={yc ? `${closed ? "Closed" : "Apply by"} ${yc.deadline} · decisions ${yc.decisions}` : "Apply page unavailable"}
           href={yc?.applyUrl}
         />

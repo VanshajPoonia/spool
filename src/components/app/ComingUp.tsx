@@ -3,11 +3,12 @@
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import { inDays } from "@/lib/deadlines";
+import { calendarDay } from "@/lib/program-dates";
 import type { useDeadlines } from "./useDeadlines";
 import s from "./comingup.module.css";
 
-// Local time on purpose: org dates are your calendar days, and this list only renders in the browser.
-const day = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+// This list only renders in the browser, so your own calendar is known.
+const day = (iso: string) => calendarDay(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
 
 /* Followed deadlines and your orgs' next dates within 14 days, as rows in the Today strip. */
 export function ComingUpList({ items }: { items: ReturnType<typeof useDeadlines> }) {

@@ -5,9 +5,20 @@ import { fmtDate } from "./time";
 
 const DAY = 86400000;
 
-export function daysUntil(iso: string, now: number) {
-  return Math.ceil((Date.parse(iso) - now) / DAY);
-}
+// GSoC and LFX dates carry a zone and are read in UTC, as the pages print them. A date without one is on your own calendar.
+const zoned = (iso: string) => /(Z|[+-]\d\d:?\d\d)$/.test(iso);
+const midnight = (t: number, utc: boolean) => {
+  const d = new Date(t);
+  return utc ? new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+};
+
+/** The calendar day a date falls on, as midnight where you are. */
+export const calendarDay = (iso: string) => midnight(Date.parse(iso), zoned(iso));
+
+/** Calendar days to go: 0 today, 1 tomorrow, below 0 once it has passed. */
+export const daysUntil = (iso: string, now: number) => Math.round((calendarDay(iso).getTime() - midnight(now, zoned(iso)).getTime()) / DAY);
+
+export const inDays = (days: number) => (days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`);
 
 export function gsocPhase(phase: string) {
   return GSOC_PHASES[phase] ?? phase.replace(/_/g, " ").toUpperCase();
@@ -65,16 +76,26 @@ function parseMonthDay(text: string, from: number) {
 const SEASON_START: Record<string, number> = { winter: 0, spring: 2, summer: 5, fall: 8 };
 
 /* YC prints a day with no year. The batch name has it, so a passed deadline stays passed instead of moving on a year. */
-export function ycDeadline(yc: Pick<YC, "batch" | "deadline">, now: number): Date | null {
+export function ycDeadline(yc: Pick<YC, "batch" | "deadline">, now: number): string | null {
   const day = parseMonthDay(yc.deadline, now);
+  if (!day) return null;
   const m = yc.batch.toLowerCase().match(/^(winter|spring|summer|fall) (\d{4})$/);
-  if (!day || !m) return day;
-  day.setFullYear(Number(m[2]) - (day.getMonth() > SEASON_START[m[1]] ? 1 : 0));
-  return day;
+  const year = m ? Number(m[2]) - (day.getMonth() > SEASON_START[m[1]] ? 1 : 0) : day.getFullYear();
+  return `${year}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}T23:59:00`;
 }
 
-/** Closed once YC says so or its day has passed, whichever Spool sees first. */
-export const ycClosed = (yc: YC, now: number | null) => yc.afterDeadline || (now !== null && (ycDeadline(yc, now)?.getTime() ?? now) < now);
+/** Closed once YC says so, or a day after its date: 8pm Pacific is already the next day in most of the world. */
+export function ycClosed(yc: YC, now: number | null) {
+  const day = now === null ? null : ycDeadline(yc, now);
+  return yc.afterDeadline || (!!day && daysUntil(day, now!) < -1);
+}
+
+/** Days until YC closes, or null once its date has passed. */
+export function ycDays(yc: YC, now: number) {
+  const day = ycDeadline(yc, now);
+  const days = day && !yc.afterDeadline ? daysUntil(day, now) : -1;
+  return days < 0 ? null : days;
+}
 
 /** What the hero, the schedule and the footer need, without the 183 organisations. */
 export type ProgramDates = { gsoc: Milestone[]; lfx: LfxMilestone[]; at: string };
@@ -106,5 +127,5 @@ export function contributorDates(d: ProgramDates, now: number): ContributorDate[
 /** "LFX Mentorship applications open Feb 3, in 37 days". Without a clock yet it stops at the date. */
 export function dateLine(x: ContributorDate, now: number | null) {
   const days = now ? daysUntil(x.date, now) : null;
-  return `${x.text} ${fmtDate(x.date)}${days === null ? "" : `, in ${days} ${days === 1 ? "day" : "days"}`}`;
+  return `${x.text} ${fmtDate(x.date)}${days === null ? "" : `, ${inDays(days)}`}`;
 }

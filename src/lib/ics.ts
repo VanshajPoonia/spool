@@ -1,4 +1,5 @@
 import type { Deadline } from "./deadlines";
+import { calendarDay } from "./program-dates";
 import { SITE } from "./site";
 
 /*
@@ -21,7 +22,7 @@ export function toIcs(list: Deadline[], now = Date.now()) {
   const stamp = new Date(now).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Spool//Deadlines//EN", "CALSCALE:GREGORIAN", "X-WR-CALNAME:Spool deadlines"];
   for (const d of list) {
-    const day = new Date(d.date);
+    const day = calendarDay(d.date);
     const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1);
     lines.push(
       "BEGIN:VEVENT",

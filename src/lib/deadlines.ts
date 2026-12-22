@@ -1,6 +1,8 @@
 import type { OrgPlan } from "./orgs";
-import { gsocStations, ycDeadline } from "./program-dates";
+import { daysUntil, gsocStations, ycDeadline } from "./program-dates";
 import type { Programs } from "./programs";
+
+export { inDays } from "./program-dates";
 
 /*
  * Deadlines you follow: program dates read from their own sources, and each org's next date.
@@ -29,9 +31,8 @@ export function programDeadlines(data: Programs, follow: string[], now: number):
   const out: Deadline[] = [];
   if (want.has("yc") && data.yc && !data.yc.afterDeadline) {
     const d = ycDeadline(data.yc, now);
-    if (d) out.push({ key: "yc", label: `YC ${data.yc.batch} applications close`, date: d.toISOString(), detail: `Decisions ${data.yc.decisions}`, href: data.yc.applyUrl });
+    if (d) out.push({ key: "yc", label: `YC ${data.yc.batch} applications close`, date: d, detail: `Decisions ${data.yc.decisions}`, href: data.yc.applyUrl });
   }
-  // LFX dates are calendar days; noon UTC lands on the same day in almost every time zone.
   for (const term of data.lfx ?? []) {
     for (const m of term.milestones) {
       if (!want.has(`lfx:${m.name}`)) continue;
@@ -55,17 +56,10 @@ export function orgDeadlines(orgs: OrgPlan[]): Deadline[] {
     .map((o) => ({ key: `org:${o.owner.toLowerCase()}`, label: o.owner, date: `${o.nextDate}T00:00:00`, detail: o.next || "Next date", href: "/board/orgs" }));
 }
 
-const DAY = 86400000;
-const startOfDay = (t: number) => new Date(t).setHours(0, 0, 0, 0);
-/* Calendar days in your time zone, so something due later today reads "today", not "tomorrow". */
-const calendarDays = (iso: string, now: number) => Math.round((startOfDay(Date.parse(iso)) - startOfDay(now)) / DAY);
-
 /** What's due in the next `within` days, soonest first, with days to go (0 is today). */
 export function upcoming(list: Deadline[], now: number, within = 14) {
   return list
-    .map((d) => ({ ...d, days: calendarDays(d.date, now) }))
+    .map((d) => ({ ...d, days: daysUntil(d.date, now) }))
     .filter((d) => d.days >= 0 && d.days <= within)
     .sort((a, b) => a.date.localeCompare(b.date));
 }
-
-export const inDays = (days: number) => (days === 0 ? "today" : days === 1 ? "tomorrow" : `in ${days} days`);
