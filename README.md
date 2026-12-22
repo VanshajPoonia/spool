@@ -1,6 +1,6 @@
 # Spool
 
-The open source manager that knows whose move it is. Spool puts every PR, issue, review request and mention you have open on GitHub in one bay of printed strips, sorted by who owes the next reply: **your move** when someone answered, **their move** when you're waiting, **stalled** when nobody has spoken for too long. It also tracks repo-by-repo progress, finds young repos and good first issues in your interests, and puts GSoC, YC, Hacktoberfest and Product Hunt dates on the same wall.
+The open source manager that knows whose move it is. Spool puts every PR, issue, review request and mention you have open on GitHub in one bay of printed strips, sorted by who owes the next reply: **your move** when someone answered, **their move** when you're waiting, **stalled** when nobody has spoken for too long. It also tracks repo-by-repo progress, finds young repos and good first issues in your interests, and puts GSoC, LFX Mentorship and YC dates and Product Hunt launches on the same wall.
 
 ## Toggle Wars entry (Track 01, Test Something Real)
 
@@ -20,6 +20,7 @@ pnpm install
 pnpm dev          # http://localhost:3000
 pnpm test         # the rules: classifier, changes, claims, follows, outsider report, dates, logbook, parsers
 pnpm typecheck
+pnpm check:sources   # reads every outside source and fails when one has moved on (Node 24)
 ```
 
 Tests live in `tests/`. `pnpm test` compiles them with the repo's own TypeScript (`tsconfig.test.json`, into `.test-build/`) and runs them with Node's built-in test runner, so there's no test framework to install. CI (`.github/workflows/ci.yml`) runs lint, typecheck and tests on every push to main.
@@ -59,15 +60,15 @@ Six tabs: Bay, Plan, Find, Repos, Programs, Settings. Find holds Discover and Fo
 
 | Route | What it does |
 | --- | --- |
-| `/` | Landing page: a live sample bay in the hero, a 3D airfield where sample PRs hold in review and land on main when they merge, a strip printed field by field as you scroll, a sample day you can scrub and open strip by strip, the stalled limit, a free issue followed, checked, claimed and counted in the logbook, callsigns, live repo discovery, the live GSoC/YC/Hacktoberfest schedule beside program news and Product Hunt, the GSoC season drawn as you scroll with a filterable list of this year's organisations (last year's until Google names the new ones), the app on a phone with the feedback link, the sign-on form |
+| `/` | Landing page: a live sample bay in the hero, a 3D airfield where sample PRs hold in review and land on main when they merge, a strip printed field by field as you scroll, a sample day you can scrub and open strip by strip, the stalled limit, a free issue followed, checked, claimed and counted in the logbook, callsigns, live repo discovery, the live GSoC/LFX/YC schedule beside program news and Product Hunt, the GSoC season drawn as you scroll with a filterable list of this year's organisations (last year's until Google names the new ones), the app on a phone with the feedback link, the sign-on form |
 | `/moves` | Type a GitHub username and get the three open PRs on other people's repos that need you next, each with an instruction and a reason. A calendar file brings you back on weekdays. No token and no account. The name sits after the `#` in the address, which browsers never send to a server |
 | `/board` | A Today strip (dates coming up in the next 14 days, and what changed since you last looked until you mark it handled; folds to one line), then Your move, Their move, Claims, Watching, Snoozed and Landed. Filter holds type and goal. Pin, snooze, priorities, notes, detail drawer with the GitHub timeline |
 | `/board/repos` | Your logbook (merged PRs per month, repos, first and latest merge, a weekly streak, a downloadable card of your year), then every repo you've contributed to: opened, merged, closed, merge rate, median time to merge, your own repos |
 | `/board/repos/[owner]/[name]` | Can an outsider land work here? (any repo), then your timetable in it |
 | `/board/orgs` | The orgs you're investing in, grouped by goal (job, GSoC, a program, for fun), with status, next step and date, notes and links, and live counts from your board |
-| `/board/discover` | Young repos and unclaimed good first issues for your interests, plus a shortlist |
+| `/board/discover` | Young repos under 3,000 stars and good first issues with no sign that anyone has started, for your interests, plus a shortlist |
 | `/board/following` | Repos, orgs and maintainers you follow, each with a rule. New issues that match, a scan for free issues of any age, skipped issues with your reasons |
-| `/board/programs` | GSoC timeline and orgs matching your interests, YC deadline, your October PRs (from a username as a guest), Product Hunt launches, more programs (LFX with its term dates, Outreachy, MLH Fellowship, Summer of Bitcoin, Season of Docs, C4GT, GSSoC, KWoC, SWoC), program news, and the newest open source YC startups |
+| `/board/programs` | GSoC timeline and orgs matching your interests, YC deadline, your October PRs (from a username as a guest), Product Hunt launches, more programs (LFX with its term dates, Outreachy, MLH Fellowship, Summer of Bitcoin, C4GT, GSSoC, KWoC, Hacktoberfest), program news, and the newest open source YC startups |
 | `/board/programs/yc` | YC's open source companies from past batches, newest first, with hiring, active and tag filters |
 | `/board/settings` | Token, board rules, interests, light theme, motion and sound, export/import/erase |
 
@@ -106,7 +107,7 @@ To run it, set `FLAGSMITH_SERVER_KEY` and start the experiment in the Flagsmith 
 
 - Orgs (under Repos) keeps, per org: a goal, a status (active, waiting, watching, later, on hold), a next step with a date, notes and links. It's all in this browser (`meta.investing`), works without a token, and suggests orgs from your board.
 - The board filters by goal. The plan fades cards outside the goal instead of hiding them, so dragging never shuffles a card you can't see.
-- Settings, Deadlines you follow: YC's application deadline, Hacktoberfest's start and end, and each GSoC milestone, read from the same sources as Programs (`src/lib/deadlines.ts`). A program date only shows once its source publishes it.
+- Settings, Deadlines you follow: YC's application deadline and each GSoC milestone, read from the same sources as Programs (`src/lib/deadlines.ts`). A program date only shows once its source publishes it.
 - The board's Today strip lists what's coming up when a followed deadline or an org's next date (not on hold) is within 14 days. With notifications on, each one alerts once at 7 days and once at 1 day.
 - LFX terms can be followed too: proposals, mentee applications (open and close) and the start of a term.
 - "Download calendar file" (Settings, and the Coming up strip) saves every future followed date as all-day events in an `.ics` file, built in the browser (`src/lib/ics.ts`). Each event keeps a stable ID, so importing a newer file updates them.
@@ -147,10 +148,14 @@ Every repo page starts with a report read from public data in one request (`fetc
 - LFX Mentorship: the timeline table on each term's page in `cncf/mentoring` (`programs/lfx-mentorship/<year>/<term>/README.md`, read from raw.githubusercontent.com), this year's and next year's terms
 - GSoC organisations from earlier years: the same yearly lists, keeping orgs from 2022 on that aren't in the latest program, each from the last year it took part (the browser's "Earlier years" view). Google opens a year with its dates about two months before it names the organisations. Until that list is in, the browser shows every earlier organisation, the landing page and Programs use the last year that has a list, and the next dates are shown beside them (`src/lib/gsoc.ts`)
 - YC open source companies: YC's company directory, tag "Open Source", via the yc-oss API (`yc-oss.github.io/api`, rebuilt daily from YC's directory)
-- Program news: the Google Open Source blog (GSoC and Season of Docs posts only), Outreachy's blog, CNCF (mentorship and LFX posts only) and Summer of Bitcoin's blog, RSS or Atom
+- Program news: the Google Open Source blog (GSoC posts only), Outreachy's blog, CNCF (mentorship and LFX posts only) and Summer of Bitcoin's blog, RSS or Atom. Four posts a source at most, and the line above them names only who posted
+- Good first issues (`src/lib/first-issues.ts`, the same rule for guests and tokens): active repos with 30 stars or more first, then their issues from the last 90 days. An issue is listed only when it has no assignee, no open or merged PR and no comment from outside the project. A list is kept an hour at most and shows when it was checked. Without the server token only issues with no comments at all are listed
+- Young repos (`src/lib/young.ts`): made in the last 150 days with fewer than 3,000 stars. Adult apps are left out, and tools that detect or block adult content stay
 - The other programs link to their own sites with "check the site" for dates: none publishes them in a form Spool can read reliably
 
 Public feeds are fetched on the server and cached for hours (`src/lib/programs.ts`, Next.js `use cache`).
+
+`scripts/check-sources.mjs` reads all of these again and says which one changed: a GSoC phase Spool has no word for, a program page that says it ended, a dead link, or a list that came back empty. Pass a site to check another copy of Spool, like `node scripts/check-sources.mjs http://localhost:3000`.
 
 ## Notes
 

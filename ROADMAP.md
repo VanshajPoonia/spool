@@ -94,8 +94,8 @@ Each lives in a place that already exists.
 - Notifications only fire while a Spool tab is open, because there's no server or service worker. Push to a closed browser would need a service worker plus a push service, which is a bigger decision.
 - Years in GSoC go back only as far as the program API publishes org lists (2022 today).
 - A guest's 60 calls an hour are per network, not per person: people behind one office or campus address share them.
-- Guest searches on the server use the `GITHUB_TOKEN` owner's GraphQL allowance, 5,000 points an hour at a point a search. Results are cached for an hour, and a failed search isn't cached. Without the token they fall back to REST search, where the whole site shares 10 searches a minute and a busy cold start can show "rate-limiting, try again in a minute". Those searches are limited to the 30 names in `src/lib/topics.ts`. Any other interest a guest types is searched from their browser, within GitHub's 10 searches a minute.
-- Good first issues, for guests and tokens alike, are sorted by activity before the 30-star filter, because sorting by age let one repo filing issues in bulk fill the list. Busy issues may already have someone asking for them; watch one to find out.
+- Guest searches on the server use the `GITHUB_TOKEN` owner's GraphQL allowance, 5,000 points an hour. A repo search is a point and a language of good first issues a few more. Results are cached for an hour, and a failed search isn't cached. Without the token they fall back to REST search, where the whole site shares 10 searches a minute and a busy cold start can show "rate-limiting, try again in a minute". Those searches are limited to the 30 names in `src/lib/topics.ts`. Any other interest a guest types is searched from their browser, within GitHub's 10 searches a minute.
+- Good first issues, for guests and tokens alike, start from active repos and leave out any issue that someone outside the project has commented on. The check takes about 10 seconds a language, and someone can still ask for an issue in the hour a list is kept.
 - A guest's October count sees public PRs only, and GitHub allows 10 searches a minute without a token, shared by everyone on the same network.
 - The plan only sees what the board loads: a thread that drops off the board (say, merged more than 21 days ago) leaves the plan too, though its placement and priority stay saved.
 - Watched-issue cards show what Discover last checked; the Plan tab never asks GitHub itself.
@@ -178,16 +178,16 @@ From the tracker's orgs and its separate Jobs and Open Source boards. Takes in "
 
 - [x] An Orgs page for the places you're investing in: goal (job, GSoC, a program, or for fun), status (active, waiting, watching, later, on hold), next step, next date, notes and links, with counts from the board and suggestions from it
 - [x] Filter the board and the plan by goal (the plan fades other cards, so dragging keeps their places)
-- [x] Follow programs (YC, each GSoC milestone, Hacktoberfest) in Settings
+- [x] Follow programs (YC, each GSoC milestone, LFX terms) in Settings. Hacktoberfest left in December 2026, because its dates were worked out here and never read from its site
 - [x] A strip on the board when a followed deadline or an org's next date is within 14 days
 - [x] Browser notification at 7 days and 1 day, if notifications are on, once each
 
 #### Phase 7: More programs, with their news
 Takes in "More programs". Each one links to its own site, and shows dates only where that site publishes them in a form we can read reliably. Lives in `lib/catalog.ts`, `getLfxTerms()` and `getProgramNews()` in `lib/programs.ts`, `lib/ics.ts`, and the More programs and Program news panels on the Programs tab.
 
-- [x] Outreachy, LFX Mentorship (terms from the timeline tables in `cncf/mentoring`), MLH Fellowship, Google Season of Docs, Summer of Bitcoin, C4GT, GSSoC, KWoC and SWoC. Only LFX publishes dates Spool can read; the rest say "check the site"
+- [x] Outreachy, LFX Mentorship (terms from the timeline tables in `cncf/mentoring`), MLH Fellowship, Summer of Bitcoin, C4GT, GSSoC, KWoC and Hacktoberfest. Season of Docs and Social Winter of Code ended and were dropped. Only LFX publishes dates Spool can read; the rest say "check the site"
 - [x] LFX proposals, applications and term starts can be followed like the other deadlines
-- [x] New posts from program blogs as news: the Google Open Source blog's GSoC and Season of Docs posts, Outreachy, CNCF mentorship, Summer of Bitcoin
+- [x] New posts from program blogs as news: the Google Open Source blog's GSoC posts, Outreachy, CNCF mentorship, Summer of Bitcoin
 - [x] Download an `.ics` calendar of the deadlines you follow, built in the browser
 
 #### Past participants (2026-11-16)
@@ -215,7 +215,7 @@ Lives in `components/app/CommandPalette.tsx`, mounted in the app shell; threads 
 Lives in `fetchOctoberPublic()` and `parseLogin()` in `lib/github.ts`, the guest form in `components/app/ProgramsView.tsx`, `guestLogin` in the settings store, and `pickFirstIssues()` in `lib/first-issues.ts`.
 
 - [x] October count for guests from a GitHub username (one public search, no token). The name is kept in this browser and counted again on the next visit
-- [x] Same "sort by activity" fix for the signed-in good first issue search. Both searches now share one picker: 30+ stars, two issues per repo at most
+- [x] Same "sort by activity" fix for the signed-in good first issue search. Both searches now share one picker: 30+ stars, two issues per repo at most. Replaced in December 2026 by the check in `lib/first-issues.ts` for signs that someone has started
 
 #### Plan follow-ups
 - [x] Plan cards in Cmd+K: your own tasks are searchable, and threads and watched issues come up as threads
