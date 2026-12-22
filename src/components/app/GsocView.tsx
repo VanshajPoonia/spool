@@ -4,9 +4,10 @@ import Link from "next/link";
 import { CSSProperties, useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowUpRight, BookOpen, Code2, Lightbulb, MessageCircle, Search, Star } from "lucide-react";
 import { matchOrg, tagMatches } from "@/lib/interests";
+import { gsocDatesText } from "@/lib/program-dates";
 import type { GsocBrowser, GsocOrgFull } from "@/lib/programs";
 import { toggleOrg, useMeta, useSettings } from "@/lib/store";
-import { fmtDate } from "@/lib/time";
+import { fmtDate, useNow } from "@/lib/time";
 import p from "./page.module.css";
 import s from "./gsoc.module.css";
 
@@ -94,14 +95,18 @@ function OrgCard({ o, m, covered, saved, i }: { o: GsocOrgFull; m: string[]; cov
 export function GsocView({ data }: { data: GsocBrowser | null }) {
   const { interests } = useSettings();
   const meta = useMeta();
+  const now = useNow();
+  // Google opens a year before it names its organisations. Until then this page is every org from the years before.
+  const waiting = !!data && !data.orgs.length;
   const [q, setQ] = useState("");
-  const [show, setShow] = useState<Show>("matches");
+  const [show, setShow] = useState<Show>(waiting ? "all" : "matches");
   const [tech, setTech] = useState("");
   const [category, setCategory] = useState("");
   const [tenure, setTenure] = useState<Tenure>("any");
   const [limit, setLimit] = useState(PAGE);
   // Earlier years: orgs from past programs that aren't in the latest one, likely candidates for the next.
-  const [scope, setScope] = useState<"current" | "earlier">("current");
+  const [picked, setScope] = useState<"current" | "earlier">("current");
+  const scope = waiting ? "earlier" : picked;
   // Programs links here with #earlier; read after hydration so the server and first render agree.
   useEffect(() => {
     if (window.location.hash !== "#earlier") return;
@@ -167,6 +172,9 @@ export function GsocView({ data }: { data: GsocBrowser | null }) {
     );
   }
 
+  // Before the clock starts, count from the fetch so the server and the first render agree.
+  const dates = gsocDatesText(data, now ?? Date.parse(data.fetchedAt));
+
   return (
     <div className={p.page}>
       <div className={p.head}>
@@ -174,30 +182,35 @@ export function GsocView({ data }: { data: GsocBrowser | null }) {
           <Link href="/board/programs" className={s.back}>
             <ArrowLeft size={16} aria-hidden="true" /> Programs
           </Link>
-          <h1 className={p.h1}>{scope === "earlier" ? `Earlier GSoC organisations` : `GSoC ${data.year} organisations`}</h1>
+          <h1 className={p.h1}>{waiting ? `GSoC organisations, ${covered[0]} to ${covered[covered.length - 1]}` : scope === "earlier" ? `Earlier GSoC organisations` : `GSoC ${data.year} organisations`}</h1>
           <p className={p.lede}>
-            {scope === "earlier"
-              ? `${orgs.length} organisations that took part between ${covered[0]} and ${Number(data.year) - 1} but not in ${data.year}. Orgs with several years are the likeliest to come back.`
-              : `All ${orgs.length} organisations in Google Summer of Code ${data.year}.`}{" "}
+            {waiting
+              ? `All ${orgs.length} organisations that took part between ${covered[0]} and ${covered[covered.length - 1]}, with their years in the program. The ${data.year} ones aren’t in yet.`
+              : scope === "earlier"
+                ? `${orgs.length} organisations that took part between ${covered[0]} and ${Number(data.year) - 1} but not in ${data.year}. Orgs with several years are the likeliest to come back.`
+                : `All ${orgs.length} organisations in Google Summer of Code ${data.year}.`}{" "}
             From the program&rsquo;s own API. Best matches for your interests ({interests.join(", ") || "none set"}) come first; change them on the{" "}
             <Link href="/board/discover">Discover</Link> tab. Years in GSoC are counted from the lists the API publishes, back to {covered[0]}.
           </p>
+          {dates && <p className={p.lede}>{dates}</p>}
         </div>
       </div>
 
       <div className={s.toolbar}>
-        <div className={s.seg} role="group" aria-label="Which program">
-          {(
-            [
-              ["current", `${data.year}`],
-              ["earlier", `Earlier years ${data.past.length}`],
-            ] as const
-          ).map(([k, label]) => (
-            <button key={k} type="button" aria-pressed={scope === k} onClick={() => change(setScope)(k)}>
-              {label}
-            </button>
-          ))}
-        </div>
+        {!waiting && (
+          <div className={s.seg} role="group" aria-label="Which program">
+            {(
+              [
+                ["current", `${data.year}`],
+                ["earlier", `Earlier years ${data.past.length}`],
+              ] as const
+            ).map(([k, label]) => (
+              <button key={k} type="button" aria-pressed={scope === k} onClick={() => change(setScope)(k)}>
+                {label}
+              </button>
+            ))}
+          </div>
+        )}
         <div className={s.seg} role="group" aria-label="Which organisations">
           {(
             [

@@ -7,8 +7,9 @@ import { Strip } from "@/components/kit/Strip";
 import { PrintText } from "@/components/print/PrintText";
 import { assignCodes } from "@/lib/carriers";
 import { FACES } from "@/lib/faces";
+import { orgList } from "@/lib/gsoc";
 import { usePrefs } from "@/lib/prefs";
-import { daysUntil, gsocPhase, gsocStations } from "@/lib/program-dates";
+import { daysUntil, gsocPhase, gsocStations, orgsOutText } from "@/lib/program-dates";
 import type { Gsoc as GsocData } from "@/lib/programs";
 import { fmtDate, useNow } from "@/lib/time";
 import { LiveTag } from "./LiveTag";
@@ -233,10 +234,11 @@ export function Gsoc({ data, fetchedAt }: { data: GsocData | null; fetchedAt: st
     );
   }
 
+  const list = orgList(data);
   const days = sel && now ? daysUntil(sel.start, now) : null;
   const inWindow = sel?.end && now ? Date.parse(sel.start) <= now && now <= Date.parse(sel.end) : false;
   const selDate = sel ? (sel.end ? `${fmtDate(sel.start)} to ${fmtDate(sel.end)}` : fmtDate(sel.start, true)) : "";
-  const countText = tech && q ? `organisations list ${tech} and match “${query.trim()}”` : tech ? `organisations list ${tech}` : q ? `organisations match “${query.trim()}”` : "organisations this year";
+  const countText = tech && q ? `organisations list ${tech} and match “${query.trim()}”` : tech ? `organisations list ${tech}` : q ? `organisations match “${query.trim()}”` : list === "out" ? "organisations this year" : `organisations in ${data.orgYear}`;
 
   const stop = (x: Stop, lane: string) => {
     const past = now ? Date.parse(x.start) <= now : false;
@@ -271,7 +273,10 @@ export function Gsoc({ data, fetchedAt }: { data: GsocData | null; fetchedAt: st
     <section ref={ref} id="gsoc" className={sec.section} aria-labelledby="gsoc-title">
       <SectionHead id="gsoc-title" title={`Google Summer of Code ${data.year}, stop by stop.`}>
         The whole season on one line, drawn up to today as you scroll. Pick a stop for its date, set your project size to place
-        your evaluations on the line, and filter this year&rsquo;s {data.orgCount} organisations by the tech you already know.
+        your evaluations on the line
+        {list === "out" && <>, and filter this year&rsquo;s {data.orgCount} organisations by the tech you already know</>}
+        {list === "earlier" && `, and filter the ${data.orgCount} organisations from ${data.orgYear} by the tech you already know`}.
+        {list === "earlier" && ` ${orgsOutText(data, now ?? Date.parse(fetchedAt))}`}
       </SectionHead>
 
       <div className={`${sec.panel} ${s.season}`} data-shine>
@@ -341,81 +346,87 @@ export function Gsoc({ data, fetchedAt }: { data: GsocData | null; fetchedAt: st
       </div>
 
       <div ref={exploreRef} className={s.explore}>
-        <div className={`${sec.panel} ${s.techs}`} data-shine>
-          <p className={s.count}>
-            <PrintText value={String(matches.length)} length={String(data.orgCount).length} introOnView label={`${matches.length}`} />
-            <span>{countText}</span>
-          </p>
-          <ul className={s.bars} aria-label="Most common tech among this year’s organisations">
-            {top.map(([t, n], i) => (
-              <li key={t} style={{ "--share": n / max, "--i": i } as CSSProperties}>
-                <button type="button" className={s.bar} aria-pressed={tech === t} onClick={() => pickTech(t)}>
-                  <span className={s.barName}>{t}</span>
-                  <span className={s.barTrack} aria-hidden="true">
-                    <span className={s.barFill} />
-                  </span>
-                  <span className={s.barNum}>{n}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className={s.hint}>{tech ? "Pick it again to clear the filter." : "Pick a bar to see who uses it."}</p>
-        </div>
+        {list === "failed" ? (
+          <p className={s.empty}>The organisation list didn&rsquo;t answer just now. It fills in on the next refresh.</p>
+        ) : (
+          <>
+            <div className={`${sec.panel} ${s.techs}`} data-shine>
+              <p className={s.count}>
+                <PrintText value={String(matches.length)} length={String(data.orgCount).length} introOnView label={`${matches.length}`} />
+                <span>{countText}</span>
+              </p>
+              <ul className={s.bars} aria-label={`Most common tech among ${list === "out" ? "this year’s" : `the ${data.orgYear}`} organisations`}>
+                {top.map(([t, n], i) => (
+                  <li key={t} style={{ "--share": n / max, "--i": i } as CSSProperties}>
+                    <button type="button" className={s.bar} aria-pressed={tech === t} onClick={() => pickTech(t)}>
+                      <span className={s.barName}>{t}</span>
+                      <span className={s.barTrack} aria-hidden="true">
+                        <span className={s.barFill} />
+                      </span>
+                      <span className={s.barNum}>{n}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className={s.hint}>{tech ? "Pick it again to clear the filter." : "Pick a bar to see who uses it."}</p>
+            </div>
 
-        <div className={s.orgs}>
-          <label className={s.search}>
-            <Search size={16} aria-hidden="true" />
-            <span className="sr-only">Search organisations</span>
-            <input
-              type="search"
-              value={query}
-              placeholder={`Search ${data.orgCount} organisations, tech or topics`}
-              onChange={(e) => {
-                setQuery(e.target.value);
-                setLimit(STEP);
-              }}
-            />
-          </label>
-          {shown.length ? (
-            <ul ref={rackRef} className={s.rack}>
-              {shown.map((o, i) => (
-                <li key={o.slug} data-flip={o.slug} style={{ "--n": i % STEP } as CSSProperties}>
-                  <Strip
-                    kind="plain"
-                    callsign={codes.get(o.name) ?? o.name.slice(0, 2).toUpperCase()}
-                    title={o.name}
-                    note={o.tagline}
-                    who={o.tech.slice(0, 3).join(" · ")}
-                    href={o.url}
-                    external
-                    label={`${o.name}: ${o.tagline}. Opens its GSoC page.`}
-                    aside={
-                      o.ideas ? (
-                        <a className={s.ideas} href={o.ideas} target="_blank" rel="noreferrer" aria-label={`${o.name} project ideas`}>
-                          Ideas
-                          <ArrowUpRight size={13} aria-hidden="true" />
-                        </a>
-                      ) : undefined
-                    }
-                    asideOverlay
-                  />
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className={s.empty}>No organisation {tech ? `using ${tech} ` : ""}matches &ldquo;{query.trim()}&rdquo;. Try a language or a topic.</p>
-          )}
-          <div className={s.orgActions}>
-            {matches.length > limit && (
-              <button type="button" className={s.more} onClick={() => setLimit((l) => l + STEP)}>
-                Show {Math.min(STEP, matches.length - limit)} more of {matches.length}
-              </button>
-            )}
-            <StripLink href="/board/programs/gsoc" variant="quiet">
-              Every org, with past years
-            </StripLink>
-          </div>
-        </div>
+            <div className={s.orgs}>
+              <label className={s.search}>
+                <Search size={16} aria-hidden="true" />
+                <span className="sr-only">Search organisations</span>
+                <input
+                  type="search"
+                  value={query}
+                  placeholder={`Search ${data.orgCount} organisations, tech or topics`}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setLimit(STEP);
+                  }}
+                />
+              </label>
+              {shown.length ? (
+                <ul ref={rackRef} className={s.rack}>
+                  {shown.map((o, i) => (
+                    <li key={o.slug} data-flip={o.slug} style={{ "--n": i % STEP } as CSSProperties}>
+                      <Strip
+                        kind="plain"
+                        callsign={codes.get(o.name) ?? o.name.slice(0, 2).toUpperCase()}
+                        title={o.name}
+                        note={o.tagline}
+                        who={o.tech.slice(0, 3).join(" · ")}
+                        href={o.url}
+                        external
+                        label={`${o.name}: ${o.tagline}. Opens its GSoC page.`}
+                        aside={
+                          o.ideas ? (
+                            <a className={s.ideas} href={o.ideas} target="_blank" rel="noreferrer" aria-label={`${o.name} project ideas`}>
+                              Ideas
+                              <ArrowUpRight size={13} aria-hidden="true" />
+                            </a>
+                          ) : undefined
+                        }
+                        asideOverlay
+                      />
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className={s.empty}>No organisation {tech ? `using ${tech} ` : ""}matches &ldquo;{query.trim()}&rdquo;. Try a language or a topic.</p>
+              )}
+              <div className={s.orgActions}>
+                {matches.length > limit && (
+                  <button type="button" className={s.more} onClick={() => setLimit((l) => l + STEP)}>
+                    Show {Math.min(STEP, matches.length - limit)} more of {matches.length}
+                  </button>
+                )}
+                <StripLink href="/board/programs/gsoc" variant="quiet">
+                  Every org, with past years
+                </StripLink>
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
       <p className={s.fetched}>

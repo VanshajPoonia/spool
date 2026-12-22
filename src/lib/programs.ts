@@ -3,6 +3,7 @@ import { cacheLife } from "next/cache";
 import { feedPosts, parseLfxTimeline, unescapeHtml, type LfxMilestone, type NewsPost } from "./feeds";
 import type { FirstIssue } from "./github";
 import { pickFirstIssues } from "./first-issues";
+import { newestList } from "./gsoc";
 import { topicQualifier } from "./topics";
 
 /*
@@ -28,6 +29,8 @@ export type Gsoc = {
   phase: string;
   active: boolean;
   milestones: Milestone[];
+  /** the year orgs come from: the latest one, or the last with a list until Google names the new ones; null when no list loaded */
+  orgYear: string | null;
   orgCount: number;
   orgs: GsocOrg[];
 };
@@ -61,48 +64,46 @@ const UA = { "User-Agent": "Spool (open source dashboard)" };
 // A source that hangs gives up after 15 seconds, so one slow site can't stall a page or fail a build.
 const get = (url: string, headers: HeadersInit = UA) => fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
 
+type RawProgram = { slug: string; phase: string; is_active: boolean; milestones: { name: string; label: string; datetime: string }[] };
+
+const toMilestones = (p: RawProgram): Milestone[] => p.milestones.map((m) => ({ name: m.name, label: m.label, date: m.datetime }));
+
+/* One year's organisations: empty until Google names them, null when the request fails. */
+async function gsocList(year: string): Promise<RawOrg[] | null> {
+  try {
+    const res = await get(`https://summerofcode.withgoogle.com/api/program/${year}/organizations/`);
+    return res.ok ? ((await res.json()) as RawOrg[]) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function getGsoc(): Promise<Gsoc | null> {
   "use cache";
   cacheLife("hours");
   try {
     const res = await get("https://summerofcode.withgoogle.com/api/program/");
     if (!res.ok) return null;
-    const programs = (await res.json()) as {
-      slug: string;
-      phase: string;
-      is_active: boolean;
-      milestones: { name: string; label: string; datetime: string }[];
-    }[];
-    const latest = [...programs].sort((a, b) => Number(b.slug) - Number(a.slug))[0];
+    const programs = ((await res.json()) as RawProgram[]).sort((a, b) => Number(b.slug) - Number(a.slug));
+    const latest = programs[0];
     if (!latest) return null;
-    let orgs: GsocOrg[] = [];
-    const orgRes = await get(`https://summerofcode.withgoogle.com/api/program/${latest.slug}/organizations/`);
-    if (orgRes.ok) {
-      const raw = (await orgRes.json()) as {
-        name: string;
-        slug: string;
-        tagline: string;
-        tech_tags?: string[];
-        topic_tags?: string[];
-        categories?: string[];
-        ideas_link?: string;
-      }[];
-      orgs = raw.map((o) => ({
-        name: o.name,
-        slug: o.slug,
-        tagline: o.tagline,
-        tech: o.tech_tags ?? [],
-        topics: o.topic_tags ?? [],
-        categories: o.categories ?? [],
-        url: `https://summerofcode.withgoogle.com/programs/${latest.slug}/organizations/${o.slug}`,
-        ideas: o.ideas_link || null,
-      }));
-    }
+    const list = await newestList(programs.map((p) => p.slug), gsocList);
+    const orgs = (list?.orgs ?? []).map((o) => ({
+      name: o.name,
+      slug: o.slug,
+      tagline: o.tagline,
+      tech: o.tech_tags ?? [],
+      topics: o.topic_tags ?? [],
+      categories: o.categories ?? [],
+      url: `https://summerofcode.withgoogle.com/programs/${list?.year}/organizations/${o.slug}`,
+      ideas: o.ideas_link || null,
+    }));
     return {
       year: latest.slug,
       phase: latest.phase,
       active: latest.is_active,
-      milestones: latest.milestones.map((m) => ({ name: m.name, label: m.label, date: m.datetime })),
+      milestones: toMilestones(latest),
+      orgYear: list?.year ?? null,
       orgCount: orgs.length,
       orgs,
     };
@@ -173,8 +174,10 @@ export type GsocOrgFull = GsocOrg & {
 
 export type GsocBrowser = {
   year: string;
-  /** the years the API has org lists for, oldest first */
+  milestones: Milestone[];
+  /** the years with organisations in their list, oldest first */
   yearsCovered: string[];
+  /** empty until Google names the latest year's organisations */
   orgs: GsocOrgFull[];
   /** organisations from earlier years that aren't in the latest program, most recent first */
   past: GsocOrgFull[];
@@ -206,17 +209,15 @@ export async function getGsocBrowser(): Promise<GsocBrowser | null> {
   try {
     const res = await get("https://summerofcode.withgoogle.com/api/program/");
     if (!res.ok) return null;
-    const programs = ((await res.json()) as { slug: string }[]).map((p) => p.slug).sort((a, b) => Number(a) - Number(b));
-    const latest = programs[programs.length - 1];
-    if (!latest) return null;
-    const lists = await Promise.all(
-      programs.map(async (y) => {
-        const r = await get(`https://summerofcode.withgoogle.com/api/program/${y}/organizations/`);
-        return { year: y, orgs: r.ok ? ((await r.json()) as RawOrg[]) : null };
-      }),
-    );
-    const current = lists.find((l) => l.year === latest)?.orgs;
-    if (!current) return null;
+    const programs = ((await res.json()) as RawProgram[]).sort((a, b) => Number(a.slug) - Number(b.slug));
+    const newest = programs[programs.length - 1];
+    if (!newest) return null;
+    const latest = newest.slug;
+    const lists = await Promise.all(programs.map(async (p) => ({ year: p.slug, orgs: await gsocList(p.slug) })));
+    const byYear = new Map(lists.map((l) => [l.year, l.orgs]));
+    // Without the newest list, "last in 2026" would be wrong for every org that came back.
+    if (!(await newestList([...byYear.keys()].reverse(), async (y) => byYear.get(y) ?? null))) return null;
+    const current = byYear.get(latest) ?? [];
     // An org can change its slug between years, so match on slug or on a normalised name.
     const seen = new Map<string, Set<string>>();
     for (const l of lists) {
@@ -262,7 +263,8 @@ export async function getGsocBrowser(): Promise<GsocBrowser | null> {
     }
     return {
       year: latest,
-      yearsCovered: lists.filter((l) => l.orgs).map((l) => l.year),
+      milestones: toMilestones(newest),
+      yearsCovered: lists.filter((l) => l.orgs?.length).map((l) => l.year),
       orgs,
       past,
       fetchedAt: new Date().toISOString(),

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { PrintText } from "@/components/print/PrintText";
 import { fetchOctober, fetchOctoberPublic, parseLogin, type OctoberPr } from "@/lib/github";
-import { daysUntil, gsocNext, gsocPhase, gsocStations, hacktoberfest, parseMonthDay } from "@/lib/program-dates";
+import { orgList } from "@/lib/gsoc";
+import { daysUntil, gsocNext, gsocPhase, gsocStations, hacktoberfest, orgsOutText, parseMonthDay } from "@/lib/program-dates";
 import { CATALOG } from "@/lib/catalog";
 import { matchOrg, tagMatches, words } from "@/lib/interests";
 import type { Programs } from "@/lib/programs";
@@ -78,6 +79,8 @@ export function ProgramsView({ data }: { data: Programs }) {
   const asked = useRef<string | null>(null);
 
   const g = data.gsoc;
+  const list = g && orgList(g);
+  const orgLine = !g ? "" : list === "out" ? `${g.orgCount} organisations` : list === "earlier" ? orgsOutText(g, now ?? Date.parse(data.fetchedAt)) : "The organisation list didn’t answer just now.";
   const yc = data.yc;
   const hf = now ? hacktoberfest(now) : null;
   const next = g && now ? gsocNext(g, now) : null;
@@ -186,7 +189,7 @@ export function ProgramsView({ data }: { data: Programs }) {
           <div className={p.panelHead}>
             <div>
               <h2>Google Summer of Code {g?.year}</h2>
-              <p>{g ? `${g.orgCount} organisations · phase: ${gsocPhase(g.phase).toLowerCase()}` : "The program API didn't answer."}</p>
+              <p>{g ? `${orgLine}${list === "out" ? " · phase" : " Phase"}: ${gsocPhase(g.phase).toLowerCase()}` : "The program API didn't answer."}</p>
             </div>
             <a className={p.btn} href="https://summerofcode.withgoogle.com/programs" target="_blank" rel="noreferrer">
               Program site <ArrowUpRight size={14} aria-hidden="true" />
@@ -207,12 +210,14 @@ export function ProgramsView({ data }: { data: Programs }) {
                 })}
               </ol>
               <div className={s.orgHead}>
-                <h3>Best matches for your interests</h3>
+                <h3>Best matches for your interests{list === "earlier" ? ` from ${g.orgYear}` : ""}</h3>
                 <Link href="/board/programs/gsoc" className={p.btn}>
-                  Browse all {g.orgCount} organisations <ArrowRight size={14} aria-hidden="true" />
+                  {list === "out" ? `Browse all ${g.orgCount} organisations` : "Browse organisations"} <ArrowRight size={14} aria-hidden="true" />
                 </Link>
               </div>
-              {orgs.length === 0 ? (
+              {list === "failed" ? (
+                <p className={p.empty}>Your matches fill in on the next refresh.</p>
+              ) : orgs.length === 0 ? (
                 <p className={p.empty}>No organisation lists your interests ({interests.join(", ") || "none set"}). Browse all of them instead.</p>
               ) : (
                 <ul className={s.orgs}>
@@ -245,9 +250,11 @@ export function ProgramsView({ data }: { data: Programs }) {
                   )}
                 </ul>
               )}
-              <p className={s.earlier}>
-                <Link href="/board/programs/gsoc#earlier">Organisations from earlier years</Link>, the likeliest to come back next year.
-              </p>
+              {list === "out" && (
+                <p className={s.earlier}>
+                  <Link href="/board/programs/gsoc#earlier">Organisations from earlier years</Link>, the likeliest to come back next year.
+                </p>
+              )}
             </>
           )}
         </section>

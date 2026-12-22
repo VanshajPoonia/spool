@@ -1,4 +1,5 @@
 import type { Gsoc } from "./programs";
+import { fmtDate } from "./time";
 
 const DAY = 86400000;
 
@@ -10,6 +11,7 @@ const PHASES: Record<string, string> = {
   program_archived: "ENDED",
   project_work: "CODING",
   pre_program: "ANNOUNCED",
+  program_announce: "ANNOUNCED",
   org_application: "ORGS APPLY",
   org_review: "ORG REVIEW",
   contributor_application: "PROPOSALS",
@@ -31,7 +33,7 @@ const STATIONS: Record<string, string> = {
   program_end: "Program ends",
 };
 
-export function gsocStations(g: Gsoc) {
+export function gsocStations(g: Pick<Gsoc, "milestones">) {
   return g.milestones
     .filter((m) => STATIONS[m.name])
     .map((m) => ({ ...m, short: STATIONS[m.name] }))
@@ -41,6 +43,18 @@ export function gsocStations(g: Gsoc) {
 export function gsocNext(g: Gsoc, now: number) {
   const st = gsocStations(g).find((m) => Date.parse(m.date) > now);
   return st ? { name: st.name, label: st.short, date: st.date } : null;
+}
+
+/** The next few dates Google has published for a season, or null when none is ahead. */
+export function gsocDatesText(g: Pick<Gsoc, "year" | "milestones">, now: number) {
+  const ahead = gsocStations(g).filter((m) => Date.parse(m.date) > now).slice(0, 4);
+  return ahead.length ? `Next dates for ${g.year} from Google: ${ahead.map((m) => `${m.short.toLowerCase()} ${fmtDate(m.date)}`).join(", ")}.` : null;
+}
+
+/** What to say while a season has dates but no organisations. */
+export function orgsOutText(g: Pick<Gsoc, "year" | "milestones">, now: number) {
+  const out = g.milestones.find((m) => m.name === "org_announce_public");
+  return out && Date.parse(out.date) > now ? `Google names the ${g.year} organisations on ${fmtDate(out.date)}.` : `The ${g.year} organisations aren’t in yet.`;
 }
 
 const MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
