@@ -40,7 +40,7 @@ Open `/board?demo=1` to explore with sample data, or paste a GitHub token on the
 | Variable | Used for |
 | --- | --- |
 | `FLAGSMITH_SERVER_KEY` | A Flagsmith server-side environment key. Without it the landing page always shows the original hero and no test runs. |
-| `GITHUB_TOKEN` | Raises the rate limit for the server's GitHub searches: the landing page's live repo search (`/api/discover`) and guests' good first issues (`/api/first-issues`). Without it the server searches unauthenticated, 10 a minute for the whole site, and a busy minute shows "rate-limiting, try again in a minute". Both routes search only the languages and topics in `src/lib/topics.ts`. A guest's other interests are searched from their own browser. |
+| `GITHUB_TOKEN` | Raises the rate limit for the server's GitHub searches: the landing page's live repo search (`/api/discover`) and guests' good first issues (`/api/first-issues`). Without it the server searches unauthenticated, 10 a minute for the whole site, and a busy minute shows "GitHub isn't answering searches right now" with a button to try again. Both routes search only the languages and topics in `src/lib/topics.ts`. A guest's other interests are searched from their own browser. |
 
 ## Deploy
 
@@ -61,18 +61,18 @@ Six tabs: Bay, Plan, Find, Repos, Programs, Settings. Find holds Discover and Fo
 | Route | What it does |
 | --- | --- |
 | `/` | Landing page: a live sample bay in the hero, a 3D airfield where sample PRs hold in review and land on main when they merge, a strip printed field by field as you scroll, a sample day you can scrub and open strip by strip, the stalled limit, a free issue followed, checked, claimed and counted in the logbook, callsigns, live repo discovery, the live GSoC/LFX/YC schedule beside program news and Product Hunt, the GSoC season drawn as you scroll with a filterable list of this year's organisations (last year's until Google names the new ones), the app on a phone with the feedback link, the sign-on form |
-| `/moves` | Type a GitHub username and get the three open PRs on other people's repos that need you next, each with an instruction and a reason. A calendar file brings you back on weekdays. No token and no account. The name sits after the `#` in the address, which browsers never send to a server |
-| `/board` | A Today strip (dates coming up in the next 14 days, and what changed since you last looked until you mark it handled; folds to one line), then Your move, Their move, Claims, Watching, Snoozed and Landed. Filter holds type and goal. Pin, snooze, priorities, notes, detail drawer with the GitHub timeline |
+| `/moves` | Type a GitHub username and get the three open PRs on other people's repos that need you next, each with an instruction and a reason. Under them every other open PR is a link: the moves after these, the ones waiting on someone else, the ones quiet for over 90 days and any that weren't read. A calendar file brings you back on weekdays. No token and no account. The name sits after the `#` in the address, which browsers never send to a server |
+| `/board` | A Today strip (dates coming up in the next 14 days, and what changed since you last looked until you mark it handled; folds to one line), then Your move, Their move, Claims, Watching, Snoozed and Landed. Filter holds type and goal. Pin, snooze, priorities, notes, detail drawer with the GitHub timeline. Without a token it shows the username form for your three moves, the dates you follow and the token form |
 | `/board/repos` | Your logbook (merged PRs per month, repos, first and latest merge, a weekly streak, a downloadable card of your year), then every repo you've contributed to: opened, merged, closed, merge rate, median time to merge, your own repos |
 | `/board/repos/[owner]/[name]` | Can an outsider land work here? (any repo), then your timetable in it |
 | `/board/orgs` | The orgs you're investing in, grouped by goal (job, GSoC, a program, for fun), with status, next step and date, notes and links, and live counts from your board |
-| `/board/discover` | Young repos under 3,000 stars and good first issues with no sign that anyone has started, for your interests, plus a shortlist |
+| `/board/discover` | A first visit asks which languages you know. Good first issues with no sign that anyone has started, then young repos under 3,000 stars, for your languages and topics, the issues you watch and a shortlist |
 | `/board/following` | Repos, orgs and maintainers you follow, each with a rule. New issues that match, a scan for free issues of any age, skipped issues with your reasons |
 | `/board/programs` | GSoC timeline and orgs matching your interests, YC deadline, your October PRs (from a username as a guest), Product Hunt launches, more programs (LFX with its term dates, Outreachy, MLH Fellowship, Summer of Bitcoin, C4GT, GSSoC, KWoC, Hacktoberfest), program news, and the newest open source YC startups |
 | `/board/programs/yc` | YC's open source companies from past batches, newest first, with hiring, active and tag filters |
 | `/board/settings` | Token, board rules, interests, light theme, motion and sound, export/import/erase |
 
-Keyboard on the board: `j`/`k` move, `Enter` opens details, `o` opens on GitHub, `p` pins, `s` snoozes a day, `/` filters, `Shift E` marks everything seen, `?` lists shortcuts.
+Keyboard on the board: `j`/`k` move between the rows on screen and show each one's details, `Enter` goes into the details, `Esc` closes them and goes back to the row, `o` opens on GitHub, `p` pins, `s` snoozes a day and moves to the next row, `/` filters, `Shift E` marks everything seen, `?` lists shortcuts.
 
 Anywhere in the app, `Cmd K` (`Ctrl K`), or Search in the sidebar, jumps to a page, a thread (it opens in the board's drawer), a repo's page, one of your orgs or follows, a saved GSoC organisation or one of your own plan tasks, and runs a few actions (refresh, mark everything seen, theme, sample data) with their keys shown.
 
@@ -153,7 +153,7 @@ Every repo page starts with a report read from public data in one request (`fetc
 - Young repos (`src/lib/young.ts`): made in the last 150 days with fewer than 3,000 stars. Adult apps are left out, and tools that detect or block adult content stay
 - The other programs link to their own sites with "check the site" for dates: none publishes them in a form Spool can read reliably
 
-Public feeds are fetched on the server and cached for hours (`src/lib/programs.ts`, Next.js `use cache`).
+Public feeds are fetched on the server and cached for hours (`src/lib/programs.ts`, Next.js `use cache`). One that failed is asked again after 5 minutes (`src/lib/lives.ts`).
 
 `scripts/check-sources.mjs` reads all of these again and says which one changed: a GSoC phase Spool has no word for, a program page that says it ended, a dead link, or a list that came back empty. Pass a site to check another copy of Spool, like `node scripts/check-sources.mjs http://localhost:3000`.
 

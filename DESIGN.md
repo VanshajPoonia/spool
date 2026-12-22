@@ -378,9 +378,11 @@ Every action is a pill, and every arrow on one is the hover arrow.
 - **Placeholder:** Ink 3.
 
 ### Navigation
-- **Site nav:** fixed, 64px (56px under 960px), glass with a 20px blur, its hairline settling to full Rule once the page scrolls. The face chip and wordmark at left, links (14px, 450, Ink 2 to Ink on hover) in the middle, then the theme toggle, a divider and the 32px light Connect pill.
+- **Site nav:** fixed, 64px (56px under 960px), glass with a 20px blur, its hairline settling to full Rule once the page scrolls. The face chip and wordmark at left, links (14px, 450, Ink 2 to Ink on hover) in the middle, then the theme toggle, a divider and the 32px light Connect pill. Under 960px the bar is two ends with nothing between them, and the links move into Menu, the last thing on the right: a 260px panel of 44px links that hangs from the bar's right edge and closes on a link, on Esc and on a press outside. Under 360px the sound button goes.
 - **App sidebar:** 236px on the console. The face chip and wordmark with sync beside it, then six places as 30px items (13.5px, 450, Ink 2, Lucide icons in Ink 3); hover is a 4% ink wash, the current place a 7% wash with Ink text. The Bay's on-you count is the yellow badge. Below, the busiest repos under their callsign tiles with counts; sync status and the account at the foot.
 - **Phone:** the sidebar folds into a sticky glass bar with the places in a horizontally scrolling strip that keeps the current place in view.
+- **Skip link:** the first Tab on any app page brings down a light pill, "Skip to the page", over the sidebar.
+- **The Bay without a token:** one column, 720px. Today when a date is due, the face, a page title and lede, then the username form as the main action. The guest box and its two quiet pills come next, and the token form sits last under its own 17px heading.
 
 ### Thread row (signature)
 - **Anatomy:** status circle, ID (repo callsign and number joined by a hyphen, Ink 3, tabular), then in the app the pin and the priority slot before the title, the title with a note under it (the status word first, in sentence case), the label pill (kind dot and name), the last move (who over when), and silence (`14d`).
@@ -391,7 +393,7 @@ Every action is a pill, and every arrow on one is the hover arrow.
 
 ### Menus and the drawer
 - **Menus:** Bay 2, a Rule 2 ring, a 10px radius and 5px padding, with the menu shadow. They scale in from 0.96 at their trigger's corner over 160ms. Items are 32 to 40px with a 6% ink wash on hover; the picked one carries an indigo check.
-- **Drawer:** Bay 2 on the right, 500px, a 12px radius and the drawer shadow; it slides 30px in while a clip opens from the left (360ms, `--ease-out`). Its title is the page title.
+- **Drawer:** Bay 2 on the right, 500px, a 12px radius and the drawer shadow; it slides 30px in while a clip opens from the left (360ms, `--ease-out`). Its title is the page title. `j` and `k` change what it shows and leave focus on the row. A click, Cmd K or Enter takes focus to its Close button, and closing it gives focus back to the row.
 
 ### Tags and status words
 - **Caption tags:** 20 to 22px, a 5 to 6px radius, a Rule 2 ring, mono uppercase in Ink 3. SAMPLE DATA marks synthetic data; LIVE carries a 6px green dot that sends out a ring every two seconds while the tag is on screen. In the app, sample data is announced once by a quiet band across the panel's top (a 2.5% ink wash, the tag, one sentence, a quiet pill out).
