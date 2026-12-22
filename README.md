@@ -20,7 +20,7 @@ pnpm install
 pnpm dev          # http://localhost:3000
 pnpm test         # the rules: classifier, changes, claims, follows, outsider report, dates, logbook, parsers
 pnpm typecheck
-pnpm check:sources   # reads every outside source and fails when one has moved on (Node 24)
+pnpm check:sources   # reads the main outside sources and fails when one has moved on (Node 24)
 ```
 
 Tests live in `tests/`. `pnpm test` compiles them with the repo's own TypeScript (`tsconfig.test.json`, into `.test-build/`) and runs them with Node's built-in test runner, so there's no test framework to install. CI (`.github/workflows/ci.yml`) runs lint, typecheck and tests on every push to main.
@@ -155,7 +155,7 @@ Every repo page starts with a report read from public data in one request (`fetc
 
 Public feeds are fetched on the server and cached for hours (`src/lib/programs.ts`, Next.js `use cache`).
 
-`scripts/check-sources.mjs` reads all of these again and says which one changed: a GSoC phase Spool has no word for, a program page that says it ended, a dead link, or a list that came back empty. Pass a site to check another copy of Spool, like `node scripts/check-sources.mjs http://localhost:3000`.
+`scripts/check-sources.mjs` reads most of these again and says which one changed: a GSoC phase Spool has no word for, a program page that says it ended, a dead link, or a list that came back empty. Pass a site to check another copy of Spool, like `node scripts/check-sources.mjs http://localhost:3000`.
 
 ## Notes
 

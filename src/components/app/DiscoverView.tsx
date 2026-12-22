@@ -163,7 +163,7 @@ export function DiscoverView() {
           <div className={p.panelHead}>
             <div>
               <h2>Young repos</h2>
-              <p>Made in the last 150 days, under 3,000 stars, most starred first</p>
+              <p>Made in the last 150 days, under 3,000 stars, {mode === "live" ? "best match first" : "most starred first"}</p>
             </div>
             <span className={`${p.tag} ${p.tagLive}`}>Live from GitHub</span>
           </div>
