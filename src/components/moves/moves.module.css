@@ -102,6 +102,69 @@
   line-height: 1.55;
 }
 
+/* the PRs behind each count, folded to one line until asked for */
+.groups {
+  width: 100%;
+  border-top: 1px solid var(--rule);
+}
+
+.group {
+  border-bottom: 1px solid var(--rule);
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+.group summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 500;
+  cursor: pointer;
+  list-style: none;
+}
+
+.group summary::-webkit-details-marker {
+  display: none;
+}
+
+.group summary svg {
+  flex: none;
+  color: var(--ink-3);
+  transform: rotate(-90deg);
+  transition: transform var(--dur-quick) var(--ease-quad);
+}
+
+.group[open] summary svg {
+  transform: none;
+}
+
+.group ul {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 4px 0 16px 24px;
+  list-style: none;
+}
+
+.group li {
+  display: grid;
+  gap: 2px;
+}
+
+.group a {
+  justify-self: start;
+  color: var(--ink);
+  line-height: 1.45;
+  text-decoration-color: var(--rule-2);
+  text-underline-offset: 3px;
+}
+
+.group p {
+  padding: 0 0 16px 24px;
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

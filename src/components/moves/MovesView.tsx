@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { Callsign, StripButton, StripLink } from "@/components/kit/Kit";
 import { Strip } from "@/components/kit/Strip";
@@ -11,7 +12,7 @@ import { GitHubError, parseLogin } from "@/lib/github";
 import { movesReminder, saveIcs } from "@/lib/ics";
 import { nextMoves, sinceLine, type Move } from "@/lib/moves";
 import { paceLine, type Pace } from "@/lib/pace";
-import { fetchPaces, fetchPublicBoard, type PublicBoard } from "@/lib/public-board";
+import { fetchPaces, fetchPublicBoard, type PublicBoard, type PublicPr } from "@/lib/public-board";
 import { publicBoardStore, saveBoard, useSettings } from "@/lib/store";
 import { useNow } from "@/lib/time";
 import { UsernameForm } from "./UsernameForm";
@@ -165,6 +166,46 @@ function headlineFor(board: PublicBoard, out: Out) {
 /* Only a merge or a reply worth asking for raises "is this silence normal here?" */
 const waits = (m: Move) => m.kind === "merge" || m.kind === "ask";
 
+const LISTED = 30;
+type PrGroupProps = { name: string; count: number; prs: PublicPr[]; cut?: boolean; open: boolean; now: number };
+
+/* The PRs behind one count, as links. `cut` says GitHub's own list stopped at 100. */
+function PrGroup({ name, count, prs, cut, open, now }: PrGroupProps) {
+  const shown = prs.slice(0, LISTED);
+  const rest = shown.length ? count - shown.length : 0;
+  return (
+    <details className={s.group} open={open}>
+      <summary>
+        <ChevronDown size={16} aria-hidden="true" />
+        {name}
+      </summary>
+      {shown.length > 0 && (
+        <ul>
+          {shown.map(({ node }) => {
+            const days = Math.floor((now - Date.parse(node.updatedAt)) / 86400000);
+            return (
+              <li key={node.id}>
+                <a href={node.url} target="_blank" rel="noreferrer">
+                  {node.title}
+                </a>
+                <span>
+                  {node.repository.nameWithOwner}#{node.number}, quiet for {days < 1 ? "under a day" : plural(days, "day")}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {(rest > 0 || cut) && (
+        <p>
+          {rest > 0 && `And ${rest} more on GitHub. `}
+          {cut && "GitHub listed only the newest 100."}
+        </p>
+      )}
+    </details>
+  );
+}
+
 type ResultProps = { board: PublicBoard; earlier: PublicBoard | null; out: Out; now: number; retry: () => void; headline: string; heading: RefObject<HTMLHeadingElement | null> };
 
 function Result({ board, earlier, out, now, retry, headline, heading }: ResultProps) {
@@ -181,12 +222,15 @@ function Result({ board, earlier, out, now, retry, headline, heading }: ResultPr
     void fetchPaces(repos.split(" "), { signal: leave.signal, onPace: (repo, pace) => setPaces((all) => ({ ...all, [repo]: pace })) });
     return () => leave.abort();
   }, [repos]);
-  const facts = [
-    out.more && `${plural(out.more, "more move")} after these`,
-    out.them && `${out.them} waiting on someone else`,
-    out.cold && `${out.cold} untouched for over 90 days`,
-    unknown && `${unknown} not read`,
-  ].filter(Boolean);
+  const { lists } = out;
+  const groups = [
+    { id: "later", name: `${plural(out.more, "more move")} after these`, count: out.more, prs: lists.later },
+    { id: "them", name: `${out.them} waiting on someone else`, count: out.them, prs: lists.them },
+    { id: "cold", name: `${out.cold} untouched for over 90 days`, count: out.cold, prs: lists.cold },
+    { id: "unread", name: `${unknown} not read`, count: unknown, prs: lists.unread, cut: out.unlisted > 0 },
+  ].filter((g) => g.count > 0);
+  // With no move to show, the first list opens by itself.
+  const first = n ? -1 : groups.findIndex((g) => g.prs.length > 0);
   return (
     <section className={s.ask}>
       <h1 ref={heading} tabIndex={-1} className={s.title}>
@@ -232,7 +276,13 @@ function Result({ board, earlier, out, now, retry, headline, heading }: ResultPr
                   : "No pull request was active in the last 90 days."}
         </p>
       )}
-      {facts.length > 0 && <p className={s.facts}>{facts.join(" · ")}</p>}
+      {groups.length > 0 && (
+        <div className={s.groups}>
+          {groups.map(({ id, ...g }, i) => (
+            <PrGroup key={id} {...g} open={i === first} now={now} />
+          ))}
+        </div>
+      )}
       {(board.limited || board.failed > 0 || board.missing.length > 0) && (
         <p className={s.facts}>
           {board.limited && "GitHub stopped answering without a token. Its limit covers everyone on your network. "}
