@@ -8,10 +8,10 @@ import { PrintText } from "@/components/print/PrintText";
 import { ago } from "@/lib/classify";
 import { FACES } from "@/lib/faces";
 import { GitHubError, parseLogin } from "@/lib/github";
-import { nextMoves, type Move } from "@/lib/moves";
+import { nextMoves, sinceLine, type Move } from "@/lib/moves";
 import { paceLine, type Pace } from "@/lib/pace";
 import { fetchPaces, fetchPublicBoard, type PublicBoard } from "@/lib/public-board";
-import { publicBoardStore, useSettings } from "@/lib/store";
+import { publicBoardStore, saveBoard, useSettings } from "@/lib/store";
 import { useNow } from "@/lib/time";
 import { UsernameForm } from "./UsernameForm";
 import s from "./moves.module.css";
@@ -25,7 +25,7 @@ const onHash = (cb: () => void) => {
 };
 const useHash = () => useSyncExternalStore(onHash, () => window.location.hash.slice(1), () => null);
 
-type Load = { key: string; board?: PublicBoard; error?: string; unknown?: boolean; step?: [number, number] };
+type Load = { key: string; board?: PublicBoard; earlier?: PublicBoard | null; error?: string; unknown?: boolean; step?: [number, number] };
 
 export function MovesView() {
   const hash = useHash();
@@ -67,9 +67,9 @@ export function MovesView() {
     (fresh ? Promise.resolve(previous) : fetchPublicBoard(previous?.login ?? login, { staleDays, previous, signal: leave.signal, onProgress: (read, of) => put({ step: [read, of] }) }))
       .then((board) => {
         if (!alive) return;
-        publicBoardStore.write({ board });
+        const earlier = saveBoard(board);
         done.current = key;
-        put({ board });
+        put({ board, earlier });
       })
       .catch((e) => put({ error: e instanceof Error ? e.message : "Couldn't read GitHub just now.", unknown: e instanceof GitHubError && e.status === 422 }));
     return () => {
@@ -141,7 +141,7 @@ export function MovesView() {
           </ol>
         </section>
       ) : (
-        <Result board={board} out={out} now={now!} retry={retry} headline={headline} heading={heading} />
+        <Result board={board} earlier={mine?.earlier ?? null} out={out} now={now!} retry={retry} headline={headline} heading={heading} />
       )}
     </main>
   );
@@ -164,12 +164,13 @@ function headlineFor(board: PublicBoard, out: Out) {
 /* Only a merge or a reply worth asking for raises "is this silence normal here?" */
 const waits = (m: Move) => m.kind === "merge" || m.kind === "ask";
 
-type ResultProps = { board: PublicBoard; out: Out; now: number; retry: () => void; headline: string; heading: RefObject<HTMLHeadingElement | null> };
+type ResultProps = { board: PublicBoard; earlier: PublicBoard | null; out: Out; now: number; retry: () => void; headline: string; heading: RefObject<HTMLHeadingElement | null> };
 
-function Result({ board, out, now, retry, headline, heading }: ResultProps) {
+function Result({ board, earlier, out, now, retry, headline, heading }: ResultProps) {
   const n = out.top.length;
   const unknown = unknownIn(out);
   const cut = cutShort(board);
+  const since = sinceLine(earlier, board, out.moves, now);
   // Asked for once the moves are on screen, so they never wait on it.
   const [paces, setPaces] = useState<Record<string, Pace>>({});
   const repos = out.top.filter(waits).map((m) => m.repo).join(" ");
@@ -190,6 +191,7 @@ function Result({ board, out, now, retry, headline, heading }: ResultProps) {
       <h1 ref={heading} tabIndex={-1} className={s.title}>
         {headline}
       </h1>
+      {since && <p className={s.facts}>{since}</p>}
       {n > 0 ? (
         <ol className={s.moves}>
           {out.top.map((m) => (

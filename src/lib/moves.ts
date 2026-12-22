@@ -56,5 +56,28 @@ export function nextMoves(board: PublicBoard, staleDays: number, now: number) {
   }
   // Newest first inside each kind, while the reviewer still has it in mind.
   moves.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.lastAt.localeCompare(a.lastAt));
-  return { top: moves.slice(0, 3), more: Math.max(0, moves.length - 3), ...counts, unlisted: Math.max(0, board.total - board.prs.length) };
+  return { moves, top: moves.slice(0, 3), more: Math.max(0, moves.length - 3), ...counts, unlisted: Math.max(0, board.total - board.prs.length) };
+}
+
+const DAY = 86400000;
+const midnight = (t: number) => new Date(t).setHours(0, 0, 0, 0);
+
+/* A weekday name is only clear for six days back. */
+function dayName(iso: string, now: number) {
+  const then = new Date(iso);
+  const back = Math.round((midnight(now) - midnight(then.getTime())) / DAY);
+  return then.toLocaleDateString("en-US", back < 7 ? { weekday: "long" } : { month: "short", day: "numeric" });
+}
+
+/* A list GitHub gave in full. It takes two of those to say a PR has left it. */
+const whole = (b: PublicBoard) => b.total <= b.prs.length && !b.missing.includes("some open PRs");
+
+/* What happened since an earlier day. A PR off the list may be merged, closed or archived, so it is only "no longer" there. */
+export function sinceLine(earlier: PublicBoard | null, board: PublicBoard, moves: Move[], now: number) {
+  if (!earlier || earlier.login.toLowerCase() !== board.login.toLowerCase()) return null;
+  const open = new Set(board.prs.map((p) => p.node.id));
+  const gone = whole(earlier) && whole(board) ? earlier.prs.filter((p) => !open.has(p.node.id)).length : 0;
+  const replies = moves.filter((m) => m.kind === "answer" && m.quiet !== null && Date.parse(m.lastAt) > Date.parse(earlier.at)).length;
+  const news = [gone && `${gone} no longer on your open list`, replies && `${replies} ${replies === 1 ? "PR" : "PRs"} with a new reply`].filter(Boolean);
+  return news.length ? `Since ${dayName(earlier.at, now)}: ${news.join(", ")}.` : null;
 }

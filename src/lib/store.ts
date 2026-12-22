@@ -302,7 +302,19 @@ export const watchCacheStore = createStore<{ who: string | null; at: string | nu
 
 /* ---------- the last three moves read from a username, so a reload spends none of the guest allowance ---------- */
 
-export const publicBoardStore = createStore<{ board: PublicBoard | null }>("spool:moves", { board: null });
+/* `earlier` is the last board from a day before, to say what has happened since. */
+export const publicBoardStore = createStore<{ board: PublicBoard | null; earlier: PublicBoard | null }>("spool:moves", { board: null, earlier: null });
+
+/* Days are the visitor's own, checks on one day keep the same earlier board, and a username only meets its own. */
+export function saveBoard(board: PublicBoard): PublicBoard | null {
+  const kept = publicBoardStore.read();
+  const own = (b: PublicBoard | null) => (b?.login.toLowerCase() === board.login.toLowerCase() ? b : null);
+  const day = (b: PublicBoard) => new Date(b.at).setHours(0, 0, 0, 0);
+  const last = own(kept.board);
+  const earlier = last && day(last) < day(board) ? last : own(kept.earlier);
+  publicBoardStore.write({ board, earlier });
+  return earlier;
+}
 
 /* ---------- how long outside PRs take to merge in a repo, kept a day so it costs one search ---------- */
 
