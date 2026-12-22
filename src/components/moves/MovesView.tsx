@@ -8,8 +8,9 @@ import { PrintText } from "@/components/print/PrintText";
 import { ago } from "@/lib/classify";
 import { FACES } from "@/lib/faces";
 import { GitHubError, parseLogin } from "@/lib/github";
-import { nextMoves } from "@/lib/moves";
-import { fetchPublicBoard, type PublicBoard } from "@/lib/public-board";
+import { nextMoves, type Move } from "@/lib/moves";
+import { paceLine, type Pace } from "@/lib/pace";
+import { fetchPaces, fetchPublicBoard, type PublicBoard } from "@/lib/public-board";
 import { publicBoardStore, useSettings } from "@/lib/store";
 import { useNow } from "@/lib/time";
 import { UsernameForm } from "./UsernameForm";
@@ -160,12 +161,24 @@ function headlineFor(board: PublicBoard, out: Out) {
   return unknownIn(out) || cutShort(board) ? `No clear move for ${who}` : `Nothing is waiting on ${who}`;
 }
 
+/* Only a merge or a reply worth asking for raises "is this silence normal here?" */
+const waits = (m: Move) => m.kind === "merge" || m.kind === "ask";
+
 type ResultProps = { board: PublicBoard; out: Out; now: number; retry: () => void; headline: string; heading: RefObject<HTMLHeadingElement | null> };
 
 function Result({ board, out, now, retry, headline, heading }: ResultProps) {
   const n = out.top.length;
   const unknown = unknownIn(out);
   const cut = cutShort(board);
+  // Asked for once the moves are on screen, so they never wait on it.
+  const [paces, setPaces] = useState<Record<string, Pace>>({});
+  const repos = out.top.filter(waits).map((m) => m.repo).join(" ");
+  useEffect(() => {
+    if (!repos) return;
+    const leave = new AbortController();
+    void fetchPaces(repos.split(" "), { signal: leave.signal, onPace: (repo, pace) => setPaces((all) => ({ ...all, [repo]: pace })) });
+    return () => leave.abort();
+  }, [repos]);
   const facts = [
     out.more && `${plural(out.more, "more move")} after these`,
     out.them && `${out.them} waiting on someone else`,
@@ -184,7 +197,10 @@ function Result({ board, out, now, retry, headline, heading }: ResultProps) {
               <h2 className={s.say}>
                 {m.say} <span className={s.where}>on {m.repo}</span>
               </h2>
-              <p className={s.why}>{m.why}</p>
+              <p className={s.why}>
+                {m.why}
+                {waits(m) && paces[m.repo] && <span className={s.pace}>{paceLine(paces[m.repo], m.createdAt, now)}</span>}
+              </p>
               <Strip
                 kind="pr"
                 callsign={<Callsign repo={m.repo} onStrip />}
