@@ -22,6 +22,9 @@ test("adult apps stay out, and tools that find or block them stay in", () => {
     repo("a/n", "Non-NSFW image dataset"),
     repo("a/dressing", "Undress code smells"),
     repo("a/pornhub-blocker", "Blocks distracting sites"),
+    repo("ruangngobrol/stock-porn", "Stock-Porn: Because numbers are sexy and fun to watch", ["finance", "stocks"]),
+    repo("a/hentaigana", "Unicode names for old Japanese kana"),
+    repo("a/prefilter", "Prefilter NSFW uploads"),
   ];
   const hide = [
     repo("a/Hentai-Park"),
@@ -32,6 +35,10 @@ test("adult apps stay out, and tools that find or block them stay in", () => {
     repo("a/b", "OnlyFans downloader"),
     repo("a/porn_dl"),
     repo("a/b", "Hentai reader with a tag filter"),
+    repo("DXlaboratory/HentaiPark-Sources-CN", "HentaiPark 第三方站点仓库"),
+    repo("arkanapatrick/AI-Waifu-Generator", "Create an anime girlfriend who chats", ["chatbot", "myhentai2read"]),
+    repo("a/b", "Unfiltered NSFW chat"),
+    repo("a/b", "Runs un-moderated, NSFW models"),
   ];
   assert.deepEqual(keep.filter(isAdult), []);
   assert.deepEqual(hide.filter((r) => !isAdult(r)), []);

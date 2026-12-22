@@ -150,7 +150,7 @@ Every repo page starts with a report read from public data in one request (`fetc
 - YC open source companies: YC's company directory, tag "Open Source", via the yc-oss API (`yc-oss.github.io/api`, rebuilt daily from YC's directory)
 - Program news: the Google Open Source blog (GSoC posts only), Outreachy's blog, CNCF (mentorship and LFX posts only) and Summer of Bitcoin's blog, RSS or Atom. Four posts a source at most, and the line above them names only who posted
 - Good first issues (`src/lib/first-issues.ts`, the same rule for guests and tokens): active repos with 30 stars or more first, then their issues from the last 90 days. An issue is listed only when it has no assignee, no open or merged PR and no comment from outside the project. A list is kept an hour at most and shows when it was checked. Without the server token only issues with no comments at all are listed
-- Young repos (`src/lib/young.ts`): made in the last 150 days with fewer than 3,000 stars. Adult apps are left out, and tools that detect or block adult content stay
+- Young repos (`src/lib/young.ts`): made in the last 150 days with fewer than 3,000 stars. Repos that describe themselves as adult are mostly left out, and tools that detect or block adult content stay
 - The other programs link to their own sites with "check the site" for dates: none publishes them in a form Spool can read reliably
 
 Public feeds are fetched on the server and cached for hours (`src/lib/programs.ts`, Next.js `use cache`).
