@@ -28,7 +28,7 @@ export function useList<T>(ready: boolean, key: string | null, ask: (signal: Abo
     error: mine?.error ?? null,
     loading: key !== null && !mine,
     /** they pressed Try again and the answer isn't back yet */
-    retrying: times > 0 && !mine,
+    retrying: times > 0 && got?.at === `${key}#${times - 1}`,
     retry: () => setAgain({ key, times: times + 1 }),
   };
 }

@@ -153,6 +153,7 @@ export function DiscoverView() {
                   Opened in the last 90 days, in active repos with 30 stars or more.
                   {issuesAt && ` When Spool checked at ${issuesAt} each had no assignee, no linked pull request and no comment from outside the project.`}
                   {!known.length && " Showing Python and JavaScript until you pick."}
+                  {known.length > 3 && " Showing your three newest languages."}
                 </p>
               )}
             </div>

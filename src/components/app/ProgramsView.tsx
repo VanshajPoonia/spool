@@ -221,7 +221,9 @@ export function ProgramsView({ data }: { data: Programs }) {
               {list === "failed" ? (
                 <p className={p.empty}>Your matches fill in on the next refresh.</p>
               ) : orgs.length === 0 ? (
-                <p className={p.empty}>No organisation lists your interests ({interests.join(", ") || "none set"}). Browse all of them instead.</p>
+                <p className={p.empty}>
+                  {interests.length ? `No organisation lists your interests (${interests.join(", ")}). Browse all of them instead.` : "Pick a language on Discover and your matches show here."}
+                </p>
               ) : (
                 <ul className={s.orgs}>
                   {orgs.slice(0, 6).map(({ o, m }) => (

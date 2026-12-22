@@ -227,7 +227,7 @@ function Result({ board, earlier, out, now, retry, headline, heading }: ResultPr
     { id: "later", name: `${plural(out.more, "more move")} after these`, count: out.more, prs: lists.later },
     { id: "them", name: `${out.them} waiting on someone else`, count: out.them, prs: lists.them },
     { id: "cold", name: `${out.cold} untouched for over 90 days`, count: out.cold, prs: lists.cold },
-    { id: "unread", name: `${unknown} not read`, count: unknown, prs: lists.unread, cut: out.unlisted > 0 },
+    { id: "unread", name: `${unknown} not read`, count: unknown, prs: lists.unread, cut: out.unlisted > 0 && board.prs.length >= 100 },
   ].filter((g) => g.count > 0);
   // With no move to show, the first list opens by itself.
   const first = n ? -1 : groups.findIndex((g) => g.prs.length > 0);
