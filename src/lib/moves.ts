@@ -3,7 +3,8 @@ import { isCold, isFailing, type PublicBoard, type PublicPr } from "./public-boa
 
 /*
  * Your next three moves: people waiting on you first, then broken checks, then a merge or a reply worth
- * asking for, then drafts. Nothing is guessed: a thread Spool didn't read is counted as not read.
+ * asking for, then drafts. A thread Spool didn't read is counted as not read, unless it's a draft, its checks fail
+ * or changes were requested. GitHub's search says that much.
  */
 
 export type MoveKind = "answer" | "fix" | "merge" | "ask" | "finish";

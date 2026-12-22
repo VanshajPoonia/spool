@@ -137,7 +137,7 @@ Every repo page starts with a report read from public data in one request (`fetc
 ## Data sources
 
 - GitHub GraphQL and REST, from the browser with your token (`src/lib/github.ts`). Three requests load the board in parallel, nine searches in all, one of them for discussions. Your open PRs are read 40 at a time, up to 200. Then lookups by id read your own open PRs' branch state, review threads, bot reviews, workflow approvals and check names, and for issues you're involved in, your ask, your assignment and PRs that reference them. It's kept apart because searching your PRs alone uses about 8 of the 10 seconds GitHub allows a request.
-- Three moves (`/moves`): public REST from the browser with no token. Four searches, then timeline reads for at most 12 threads a visit because a guest gets 60 calls an hour (`src/lib/public-board.ts`, ordered by `src/lib/moves.ts`). A thread that wasn't read is never called your move or theirs.
+- Three moves (`/moves`): public REST from the browser with no token. Four searches, then timeline reads for at most 12 threads a visit because a guest gets 60 calls an hour (`src/lib/public-board.ts`, ordered by `src/lib/moves.ts`). A thread that wasn't read is counted as not read, unless it's a draft, its checks fail or changes were requested.
 - GSoC: `summerofcode.withgoogle.com/api/program/` and `/api/program/<year>/organizations/`
 - YC: the batch and deadline fields on `ycombinator.com/apply`
 - Product Hunt: `producthunt.com/feed` (Atom)

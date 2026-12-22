@@ -7,7 +7,7 @@ import { isHuman } from "./classify";
 import { GitHubError, guestGet, guestLeft, guestSearch, lastPage, type RawNode, type Source } from "./github";
 
 const DAY = 86400000;
-/** GitHub allows 60 reads an hour per network, so one visit spends about a fifth of it. */
+/** GitHub allows 60 reads an hour per network. One visit reads this many threads at most, with two calls for a long one. */
 export const READ_MAX = 12;
 /** PRs nobody has touched for longer than this are counted, not suggested. */
 export const COLD_DAYS = 90;
@@ -49,6 +49,8 @@ export type PublicBoard = {
   missing: string[];
   /** GitHub's hourly allowance ran out before every chosen thread was read */
   limited: boolean;
+  /** chosen threads GitHub gave no answer for, such as when the connection dropped */
+  failed: number;
 };
 type Flags = { changes: boolean; approved: boolean; failing: boolean };
 
@@ -115,18 +117,22 @@ async function searchPrs(q: string) {
 }
 
 /* A long thread's newest events sit on its last page. If pages were skipped and no person is on it, who spoke last is unknown. */
+const GONE = [404, 410, 451];
+async function getEvents(path: string): Promise<{ events: RestThreadEvent[]; last: number } | null> {
+  const res = await guestGet(path);
+  if (GONE.includes(res.status)) return null;
+  if (!res.ok) throw new GitHubError(`GitHub answered ${res.status}.`, res.status);
+  return { events: (await res.json()) as RestThreadEvent[], last: lastPage(res.headers.get("link")) };
+}
+
 async function readThread(repo: string, number: number): Promise<RestThreadEvent[] | null> {
   const path = `/repos/${repo}/issues/${number}/timeline?per_page=100`;
-  const first = await guestGet(path);
-  if (!first.ok) return null;
-  const events = (await first.json()) as RestThreadEvent[];
-  const last = lastPage(first.headers.get("link"));
-  if (last === 1) return events;
-  const res = await guestGet(`${path}&page=${last}`);
-  if (!res.ok) return null;
-  const tail = (await res.json()) as RestThreadEvent[];
-  const person = tail.some((e) => (e.event === "commented" || e.event === "reviewed") && isHuman(actor(e.user)));
-  return last === 2 || person ? [...events, ...tail] : null;
+  const first = await getEvents(path);
+  if (!first || first.last === 1) return first?.events ?? null;
+  const end = await getEvents(`${path}&page=${first.last}`);
+  if (!end) return null;
+  const person = end.events.some((e) => (e.event === "commented" || e.event === "reviewed") && isHuman(actor(e.user)));
+  return first.last === 2 || person ? [...first.events, ...end.events] : null;
 }
 
 type Options = {
@@ -134,10 +140,12 @@ type Options = {
   /** the last result for this browser: threads that haven't changed since cost no read */
   previous?: PublicBoard | null;
   onProgress?: (read: number, of: number) => void;
+  /** stops the reads that haven't started, for a visitor who left */
+  signal?: AbortSignal;
   now?: number;
 };
 
-export async function fetchPublicBoard(login: string, { staleDays, previous, onProgress, now = Date.now() }: Options): Promise<PublicBoard> {
+export async function fetchPublicBoard(login: string, { staleDays, previous, onProgress, signal, now = Date.now() }: Options): Promise<PublicBoard> {
   const base = `is:pr is:open author:${login} -user:${login} archived:false`;
   const [all, ...flagged] = await Promise.allSettled([
     searchPrs(base),
@@ -167,16 +175,19 @@ export async function fetchPublicBoard(login: string, { staleDays, previous, onP
 
   const want = pickReads(prs, staleDays, now);
   const allowed = want.slice(0, guestLeft(now)?.remaining ?? want.length);
-  let limited = allowed.length < want.length;
+  let refused = false;
+  let failed = 0;
   let tried = 0;
   onProgress?.(0, allowed.length);
-  for (let i = 0; i < allowed.length && !limited; i += 4) {
-    const batch = allowed.slice(i, i + 4);
+  while (tried < allowed.length && !refused) {
+    signal?.throwIfAborted();
+    const batch = allowed.slice(tried, tried + 4);
     const results = await Promise.allSettled(batch.map((p) => readThread(p.node.repository.nameWithOwner, p.node.number)));
     results.forEach((r, j) => {
       const p = batch[j];
       if (r.status === "rejected") {
-        if (r.reason instanceof GitHubError && (r.reason.status === 403 || r.reason.status === 429)) limited = true;
+        if (r.reason instanceof GitHubError && (r.reason.status === 403 || r.reason.status === 429)) refused = true;
+        else failed++;
         return;
       }
       if (!r.value) return;
@@ -185,6 +196,12 @@ export async function fetchPublicBoard(login: string, { staleDays, previous, onP
     });
     tried += batch.length;
     onProgress?.(tried, allowed.length);
+    if (!refused && results.every((r) => r.status === "rejected")) {
+      // Nothing got through, so asking for the rest would only keep the visitor waiting.
+      failed += allowed.length - tried;
+      break;
+    }
   }
-  return { login, at: new Date(now).toISOString(), total: all.value.total_count, prs, missing, limited };
+  const limited = refused || allowed.length < want.length;
+  return { login, at: new Date(now).toISOString(), total: all.value.total_count, prs, missing, limited, failed };
 }
