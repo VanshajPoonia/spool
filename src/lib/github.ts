@@ -39,6 +39,9 @@ export class GitHubError extends Error {
   }
 }
 
+/** Nothing came back at all: offline, or a query GitHub dropped after its 10 seconds. */
+const NO_ANSWER = 504;
+
 function explain(status: number, fallback: string) {
   if (status === 401) return "GitHub rejected this token. It may have expired or been revoked; paste a new one in Settings.";
   if (status === 403) return "GitHub refused the request. You may have hit the rate limit; it resets within the hour.";
@@ -76,7 +79,8 @@ export async function gql<T>(token: string, query: string, variables: Record<str
       signal,
     });
   } catch {
-    throw new GitHubError("Couldn't reach api.github.com. Check your connection and try again.");
+    // A 502 for a slow query carries no CORS header, so a browser only sees the connection break.
+    throw new GitHubError("Couldn't reach api.github.com. Check your connection and try again.", NO_ANSWER);
   }
   noteRate(res, "token");
   if (!res.ok) throw new GitHubError(explain(res.status, `GitHub answered ${res.status}.`), res.status);
@@ -202,9 +206,9 @@ function fromDiscussion(d: RawDiscussion): RawNode {
 export type Source = "mine" | "myIssues" | "review" | "assigned" | "mentions" | "commented" | "incoming" | "recent" | "discussions";
 
 /* How many results each search pulls. Kept modest: one heavy query makes GitHub time out (502).
-   Searching your own PRs alone takes about 8 of GitHub's 10 seconds, so anything extra goes in addPrDetail. */
+   20 of your own PRs take about 6 of GitHub's 10 seconds, so anything extra goes in addPrDetail. */
 const SIZES: Record<Source, number> = {
-  mine: 40,
+  mine: 20,
   myIssues: 30,
   review: 20,
   assigned: 20,
@@ -227,30 +231,33 @@ export const SOURCE_WORDS: Record<Source, string> = {
   discussions: "discussions",
 };
 
-/* Searches run as three small parallel requests. */
+/* Searches run as four small parallel requests. */
 const GROUPS: Source[][] = [
-  ["mine", "recent"],
+  ["mine"],
+  ["recent"],
   ["myIssues", "review", "assigned"],
   ["mentions", "commented", "incoming", "discussions"],
 ];
 
-function groupQuery(group: Source[]) {
+const sizeOf = (src: Source, half: boolean) => (half ? Math.ceil(SIZES[src] / 2) : SIZES[src]);
+
+function groupQuery(group: Source[], half: boolean) {
   const vars = group.map((g) => `$${g}: String!`).join(", ");
   const body = group
     .map((g) =>
       g === "discussions"
-        ? `${g}: search(query: $${g}, type: DISCUSSION, first: ${SIZES[g]}) { discussionCount nodes { ...DSF } }`
-        : `${g}: search(query: $${g}, type: ISSUE, first: ${SIZES[g]}) { issueCount ${g === "mine" ? "pageInfo { hasNextPage endCursor } " : ""}nodes { ...PRF ...ISF } }`,
+        ? `${g}: search(query: $${g}, type: DISCUSSION, first: ${sizeOf(g, half)}) { discussionCount nodes { ...DSF } }`
+        : `${g}: search(query: $${g}, type: ISSUE, first: ${sizeOf(g, half)}) { issueCount ${g === "mine" ? "pageInfo { hasNextPage endCursor } " : ""}nodes { ...PRF ...ISF } }`,
     )
     .join("\n  ");
   const fragments = group.includes("discussions") ? FRAGMENTS + DISCUSSION_FRAGMENT : FRAGMENTS;
   return `${fragments}\nquery Board(${vars}) {\n  ${body}\n  rateLimit { remaining limit resetAt cost }\n}`;
 }
 
-// Your own PRs are read page by page. A page can take about 8 seconds, so they stop at 200.
-const MINE_PAGES = 5;
-const MINE_PAGE_QUERY = `${FRAGMENTS}\nquery Mine($q: String!, $after: String) {
-  mine: search(query: $q, type: ISSUE, first: ${SIZES.mine}, after: $after) { issueCount pageInfo { hasNextPage endCursor } nodes { ...PRF ...ISF } }
+// Your own PRs are read page by page. A page can take about 6 seconds, so they stop at 200.
+const MINE_MOST = 200;
+const minePage = (half: boolean) => `${FRAGMENTS}\nquery Mine($q: String!, $after: String) {
+  mine: search(query: $q, type: ISSUE, first: ${sizeOf("mine", half)}, after: $after) { issueCount pageInfo { hasNextPage endCursor } nodes { ...PRF ...ISF } }
   rateLimit { remaining limit resetAt cost }
 }`;
 
@@ -281,17 +288,18 @@ export type BoardOptions = {
   previous?: RawBoard | null;
 };
 
-const GROUP_WORDS = ["your PRs", "your issues, reviews and assignments", "mentions, comments and discussions"];
+const GROUP_WORDS = ["your PRs", "recently closed PRs", "your issues, reviews and assignments", "mentions, comments and discussions"];
 const DETAIL_FRESH = 30 * 60000;
 
-async function withRetry<T>(fn: () => Promise<T>): Promise<T> {
+/* `fn` gets true the second time, so a search can ask for half as much. */
+async function withRetry<T>(fn: (again: boolean) => Promise<T>): Promise<T> {
   try {
-    return await fn();
+    return await fn(false);
   } catch (e) {
     // GitHub answers 502 when a query runs long; one quick retry usually lands.
     if (e instanceof GitHubError && (e.status === 502 || e.status === 504)) {
       await new Promise((r) => setTimeout(r, 600));
-      return fn();
+      return fn(true);
     }
     throw e;
   }
@@ -352,10 +360,10 @@ export async function fetchBoard(token: string, login: string, opts: BoardOption
   // Each request lands on its own, so a first load can show your PRs before mentions have arrived.
   const results = await Promise.allSettled(
     GROUPS.map((group, i) =>
-      withRetry(() =>
+      withRetry((again) =>
         gql<Partial<Record<Source, SearchBlock>> & { rateLimit?: Rate }>(
           token,
-          groupQuery(group),
+          groupQuery(group, again),
           Object.fromEntries(group.map((g) => [g, q[g]])),
         ),
       )
@@ -370,10 +378,15 @@ export async function fetchBoard(token: string, login: string, opts: BoardOption
           let page = group.includes("mine") ? data.mine?.pageInfo : undefined;
           // A first visit shouldn't wait for every page.
           if (page?.hasNextPage && opts.onPartial && byId.size) opts.onPartial(snapshot([...pending, "PR details and claims"]));
-          for (let i = 1; i < MINE_PAGES && page?.hasNextPage; i++) {
+          // Once a page had to be halved the rest are asked for that way too.
+          let half = (counts.mine?.shown ?? 0) < SIZES.mine;
+          while (page?.hasNextPage && counts.mine!.shown < MINE_MOST) {
             const after: string | null = page.endCursor;
-            const next = await withRetry(() => gql<{ mine: SearchBlock | null; rateLimit?: Rate }>(token, MINE_PAGE_QUERY, { q: q.mine, after })).catch(() => null);
-            if (!next?.mine) {
+            const next = await withRetry((again) => {
+              half ||= again;
+              return gql<{ mine: SearchBlock | null; rateLimit?: Rate }>(token, minePage(half), { q: q.mine, after });
+            }).catch(() => null);
+            if (!next?.mine?.nodes.length) {
               missing.push("mine");
               break;
             }

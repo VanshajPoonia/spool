@@ -92,10 +92,10 @@ test("a null result among the others drops only itself", async () => {
   assert.deepEqual(ids(board), ALL);
 });
 
-/* GitHub with `total` open PRs of yours, read 40 to a page. */
+/* GitHub with `total` open PRs of yours, read 20 to a page. */
 function manyPrs(total: number, { laterPagesFail = false } = {}) {
   const all = Array.from({ length: total }, (_, i) => thread(i + 1));
-  const page = (from: number) => ({ issueCount: total, pageInfo: { hasNextPage: from + 40 < total, endCursor: String(from + 40) }, nodes: all.slice(from, from + 40) });
+  const page = (from: number) => ({ issueCount: total, pageInfo: { hasNextPage: from + 20 < total, endCursor: String(from + 20) }, nodes: all.slice(from, from + 20) });
   fakeGitHub((v) => {
     if (v.after) return laterPagesFail ? { status: 500 } : { data: { mine: page(Number(v.after)), rateLimit } };
     const a = searches(v, {});
@@ -122,11 +122,51 @@ test("a later page that fails keeps the rest of your PRs as last seen", async ()
   assert.equal(board.more, undefined);
 });
 
-test("stops at five pages and says how many there are", async () => {
+test("stops at 200 of your PRs and says how many there are", async () => {
   manyPrs(230);
   const board = await fetchBoard("t", ME);
   assert.equal(board.nodes.length, 200);
   assert.deepEqual(board.more, { mine: { shown: 200, total: 230 } });
+});
+
+/* GitHub drops a search that runs over its 10 seconds. A browser sees no status then, only a broken connection. */
+function slowGitHub(total: number, tooMany: number) {
+  const all = Array.from({ length: total }, (_, i) => thread(i + 1));
+  const asked: number[] = [];
+  globalThis.fetch = async (_url, init) => {
+    const { query, variables: v } = JSON.parse(String(init?.body)) as { query: string; variables: Vars & { q?: string } };
+    const reply = (data: unknown) => new Response(JSON.stringify({ data }));
+    if (v.ids) return reply({ nodes: [] });
+    const first = (name: string) => Number(new RegExp(`\\b${name}: search\\([^)]*first: (\\d+)`).exec(query)?.[1] ?? 0);
+    const prs = first("mine") + first("recent");
+    if (prs) asked.push(prs);
+    if (prs >= tooMany) throw new TypeError("Failed to fetch");
+    const from = Number(v.after ?? 0), to = from + first("mine");
+    const mine = { issueCount: total, pageInfo: { hasNextPage: to < total, endCursor: String(to) }, nodes: all.slice(from, to) };
+    return reply({ ...searches(v.q ? {} : v, { recent: [thread(900)] }).data, ...(first("mine") ? { mine } : {}) });
+  };
+  return asked;
+}
+
+test("someone with 106 open PRs gets them all from a GitHub that drops heavy searches", async () => {
+  const asked = slowGitHub(106, 45);
+  const board = await fetchBoard("t", ME);
+  assert.equal(board.missing, undefined);
+  assert.equal(board.nodes.length, 107);
+  assert.ok(Math.max(...asked) <= 20, `asked for ${Math.max(...asked)} PRs at once`);
+});
+
+test("an empty page that promises more ends the reading", { timeout: 2000 }, async () => {
+  const page = (nodes: RawNode[]) => ({ issueCount: 60, pageInfo: { hasNextPage: true, endCursor: "x" }, nodes });
+  fakeGitHub((v) => (v.after ? { data: { mine: page([]), rateLimit } } : v.mine ? { data: { mine: page([thread(1)]), rateLimit } } : searches(v, {})));
+  assert.deepEqual((await fetchBoard("t", ME)).missing, ["mine"]);
+});
+
+test("a search GitHub drops is asked again for half as much", async () => {
+  slowGitHub(30, 15);
+  const board = await fetchBoard("t", ME);
+  assert.equal(board.missing, undefined);
+  assert.equal(board.nodes.length, 31);
 });
 
 test("details this token can't read don't stop the board", async () => {
