@@ -4,7 +4,9 @@
  */
 const LANGUAGE_LIST = ["rust", "typescript", "python", "go", "javascript", "zig", "kotlin", "swift", "c", "c++", "cpp", "java", "ruby", "elixir", "php", "dart", "scala", "haskell", "ocaml"];
 export const LANDING_TOPICS = ["typescript", "rust", "python", "go", "cli", "ai", "devtools", "database", "react", "wasm"];
-export const SUGGESTED_TOPICS = ["typescript", "rust", "python", "go", "cli", "devtools", "ai", "database", "react", "wasm", "kubernetes", "compilers", "security", "accessibility", "observability"];
+export const SUGGESTED_TOPICS = ["typescript", "rust", "python", "javascript", "java", "c++", "go", "cli", "devtools", "ai", "database", "react", "wasm", "kubernetes", "compilers", "security", "accessibility", "observability"];
+/** What a first visit is asked about, the ones most people know first. */
+export const FIRST_LANGUAGES = ["python", "javascript", "typescript", "java", "c++", "go", "rust", "c", "php", "ruby", "kotlin", "swift"];
 
 export const LANGUAGES: ReadonlySet<string> = new Set(LANGUAGE_LIST);
 export const SERVER_TOPICS: ReadonlySet<string> = new Set([...LANGUAGE_LIST, ...LANDING_TOPICS, ...SUGGESTED_TOPICS]);

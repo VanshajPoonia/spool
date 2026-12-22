@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isLanguage, LANDING_TOPICS, LANGUAGES, pickKnown, SERVER_TOPICS, SUGGESTED_TOPICS, topicQualifier } from "../src/lib/topics";
+import { readSettings } from "../src/lib/store";
+import { FIRST_LANGUAGES, isLanguage, LANDING_TOPICS, LANGUAGES, pickKnown, SERVER_TOPICS, SUGGESTED_TOPICS, topicQualifier } from "../src/lib/topics";
 
 test("languages are searched by language and the rest by topic", () => {
   assert.equal(topicQualifier("C++"), "language:c++");
@@ -12,6 +13,13 @@ test("everything the app offers or defaults to is searched", () => {
   for (const t of [...LANDING_TOPICS, ...SUGGESTED_TOPICS, "typescript", "rust", "cli", "devtools"]) assert.deepEqual(pickKnown(t, SERVER_TOPICS, 4), [t]);
   for (const l of LANGUAGES) assert.deepEqual(pickKnown(l, LANGUAGES, 3), [l]);
   assert.deepEqual(pickKnown("typescript,python", LANGUAGES, 3), ["python", "typescript"]);
+});
+
+test("a first visit starts with no interests, and every language it is asked about is searched", () => {
+  assert.deepEqual(readSettings().interests, []);
+  assert.equal(new Set(FIRST_LANGUAGES).size, 12);
+  for (const l of FIRST_LANGUAGES) assert.deepEqual(pickKnown(l, LANGUAGES, 3), [l]);
+  for (const l of ["java", "javascript", "c++"]) assert.ok(SUGGESTED_TOPICS.includes(l), l);
 });
 
 test("names off the list are dropped", () => {

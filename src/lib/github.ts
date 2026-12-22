@@ -66,13 +66,14 @@ export async function verifyToken(token: string) {
 }
 
 /** `whole` refuses an answer that came back in part, with errors beside the data. */
-export async function gql<T>(token: string, query: string, variables: Record<string, unknown> = {}, whole = false): Promise<T> {
+export async function gql<T>(token: string, query: string, variables: Record<string, unknown> = {}, whole = false, signal?: AbortSignal): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API}/graphql`, {
       method: "POST",
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify({ query, variables }),
+      signal,
     });
   } catch {
     throw new GitHubError("Couldn't reach api.github.com. Check your connection and try again.");
@@ -621,7 +622,7 @@ export type FirstIssue = {
 };
 
 /** Young repos for your interests, the ones that match the most of them first. */
-export async function fetchDiscovery(token: string, interests: string[]) {
+export async function fetchDiscovery(token: string, interests: string[], signal?: AbortSignal) {
   const since = new Date(Date.now() - 150 * 86400000).toISOString().slice(0, 10);
   const picked = interests.slice(0, 6);
   const parts: string[] = [];
@@ -634,7 +635,7 @@ export async function fetchDiscovery(token: string, interests: string[]) {
     .map((k) => `$${k}: String!`)
     .join(", ");
   const query = `query Discover(${decl}) { ${parts.join("\n")} }`;
-  const data = await gql<Record<string, { nodes: FoundRepoGql[] }>>(token, query, vars);
+  const data = await gql<Record<string, { nodes: FoundRepoGql[] }>>(token, query, vars, false, signal);
 
   const repos = new Map<string, FoundRepoGql & { matched: string[] }>();
   picked.forEach((t, i) => {
@@ -651,9 +652,9 @@ export async function fetchDiscovery(token: string, interests: string[]) {
 }
 
 /** Good first issues on your own token, by the same rule the server uses for guests. Three languages at most, to stay inside GitHub's limits. */
-export async function fetchFirstIssues(token: string, langs: string[]) {
+export async function fetchFirstIssues(token: string, langs: string[], signal?: AbortSignal) {
   const now = Date.now();
-  const lists = await Promise.all(langs.slice(0, 3).map((l) => findFirstIssues((query, vars) => gql(token, query, vars, true), l, now)));
+  const lists = await Promise.all(langs.slice(0, 3).map((l) => findFirstIssues((query, vars) => gql(token, query, vars, true, signal), l, now)));
   return { issues: pickFirstIssues(lists), fetchedAt: new Date(now).toISOString() };
 }
 
@@ -661,12 +662,12 @@ type RestRepo = { full_name: string; description: string | null; stargazers_coun
 const publicTopics = new Map<string, { at: number; repos: FoundRepo[] }>();
 
 /** Young repos for a topic Spool's server won't search, on the visitor's own allowance. Kept an hour: GitHub allows 10 searches a minute. */
-export async function fetchTopicPublic(topic: string): Promise<FoundRepo[]> {
+export async function fetchTopicPublic(topic: string, signal?: AbortSignal): Promise<FoundRepo[]> {
   const kept = publicTopics.get(topic);
   if (kept && Date.now() - kept.at < 3600000) return kept.repos;
   const since = new Date(Date.now() - 150 * 86400000).toISOString().slice(0, 10);
   const q = youngRepos(topicQualifier(topic), since);
-  const res = await guestSearch(`/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=12`);
+  const res = await guestSearch(`/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=12`, signal);
   if (!res.ok) throw new GitHubError(explain(res.status, `GitHub answered ${res.status}.`), res.status);
   const repos = ((await res.json()) as { items: RestRepo[] }).items
     .map((r) => ({
@@ -771,10 +772,10 @@ export function guestCanSpend(calls: number) {
   );
 }
 
-export async function guestGet(path: string): Promise<Response> {
+export async function guestGet(path: string, signal?: AbortSignal): Promise<Response> {
   let res: Response;
   try {
-    res = await fetch(`${API}${path}`, { headers: { Accept: "application/vnd.github+json" } });
+    res = await fetch(`${API}${path}`, { headers: { Accept: "application/vnd.github+json" }, signal });
   } catch {
     throw new GitHubError("Couldn't reach api.github.com. Check your connection and try again.");
   }
@@ -792,9 +793,9 @@ export async function guestGet(path: string): Promise<Response> {
 }
 
 /* Searches have their own allowance, so guestGet's hourly message would be wrong for them. */
-export async function guestSearch(path: string): Promise<Response> {
+export async function guestSearch(path: string, signal?: AbortSignal): Promise<Response> {
   try {
-    return await guestGet(path);
+    return await guestGet(path, signal);
   } catch (e) {
     if (e instanceof GitHubError && (e.status === 403 || e.status === 429)) {
       const limit = readUsage()["guest:search"]?.limit ?? 10;

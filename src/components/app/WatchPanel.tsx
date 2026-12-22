@@ -191,7 +191,7 @@ export function WatchPanel({ codeFor }: { codeFor: (repo: string) => string | un
       {error && <p className={p.error}>{error}</p>}
 
       {rows.length === 0 ? (
-        <p className={p.empty}>Nothing watched yet. Paste an issue link above, or use the eye on any good first issue below.</p>
+        <p className={p.empty}>Nothing watched yet. Paste an issue link above, or use the eye on any good first issue.</p>
       ) : (
         <>
           {changed > 0 && (

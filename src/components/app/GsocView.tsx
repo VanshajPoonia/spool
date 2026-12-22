@@ -6,8 +6,9 @@ import { ArrowLeft, ArrowUpRight, BookOpen, Code2, Lightbulb, MessageCircle, Sea
 import { matchOrg, tagMatches } from "@/lib/interests";
 import { gsocDatesText } from "@/lib/program-dates";
 import type { GsocBrowser, GsocOrgFull } from "@/lib/programs";
-import { toggleOrg, useMeta, useSettings } from "@/lib/store";
+import { toggleOrg, useMeta } from "@/lib/store";
 import { fmtDate, useNow } from "@/lib/time";
+import { useInterests } from "./useInterests";
 import p from "./page.module.css";
 import s from "./gsoc.module.css";
 
@@ -93,13 +94,15 @@ function OrgCard({ o, m, covered, saved, i }: { o: GsocOrgFull; m: string[]; cov
 }
 
 export function GsocView({ data }: { data: GsocBrowser | null }) {
-  const { interests } = useSettings();
+  const interests = useInterests();
   const meta = useMeta();
   const now = useNow();
   // Google opens a year before it names its organisations. Until then this page is every org from the years before.
   const waiting = !!data && !data.orgs.length;
   const [q, setQ] = useState("");
-  const [show, setShow] = useState<Show>(waiting ? "all" : "matches");
+  const [chosen, setShow] = useState<Show | null>(null);
+  // With no interests there is nothing to match, so the page starts on the whole list.
+  const show = chosen ?? (waiting || !interests.length ? "all" : "matches");
   const [tech, setTech] = useState("");
   const [category, setCategory] = useState("");
   const [tenure, setTenure] = useState<Tenure>("any");

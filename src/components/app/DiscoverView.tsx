@@ -7,15 +7,17 @@ import { PrintText } from "@/components/print/PrintText";
 import { Callsign } from "@/components/kit/Kit";
 import { compactStars } from "@/lib/format";
 import { assignCodes } from "@/lib/carriers";
-import { fetchDiscovery, fetchFirstIssues, fetchTopicPublic, type FirstIssue, type FoundRepoGql } from "@/lib/github";
+import { fetchDiscovery, fetchFirstIssues, fetchTopicPublic, type FoundRepoGql } from "@/lib/github";
 import type { Discovery, FirstIssues } from "@/lib/programs";
 import { sampleFirstIssues, sampleWatched } from "@/lib/sample-board";
-import { toggleShortlist, unwatchIssue, useAuth, useMeta, useSettings, watchIssue } from "@/lib/store";
+import { readMeta, readSettings, toggleShortlist, unwatchIssue, useAuth, useMeta, watchIssue } from "@/lib/store";
 import { isLanguage, SERVER_TOPICS } from "@/lib/topics";
 import { watchKey } from "@/lib/watch";
 import { fmtDate } from "@/lib/time";
 import { useBoard } from "./BoardProvider";
-import { Interests } from "./Interests";
+import { FirstLanguages, Interests } from "./Interests";
+import { useInterests } from "./useInterests";
+import { useList } from "./useList";
 import { WatchPanel } from "./WatchPanel";
 import p from "./page.module.css";
 import s from "./discover.module.css";
@@ -34,91 +36,59 @@ function fromGql(r: FoundRepoGql & { matched: string[] }): Repo {
   };
 }
 
+const NONE: Repo[] = [];
 const LIMITED = "GitHub search is rate-limiting right now; try again in a minute.";
 
 export function DiscoverView() {
-  const { mode } = useBoard();
+  const { mode, ready } = useBoard();
   const auth = useAuth();
-  const { interests } = useSettings();
+  const interests = useInterests();
   const meta = useMeta();
-  const reqKey = `${interests.join(",")}|${mode}|${auth?.token ?? ""}`;
-  const [result, setResult] = useState<{ key: string; repos: Repo[]; error: string | null } | null>(null);
-  const known = interests.filter(isLanguage);
-  const langs = (known.length ? known : ["typescript", "python"]).slice(0, 3).join(",");
-  const issuesKey = `${langs}|${mode}|${auth?.token ?? ""}`;
-  const [checked, setChecked] = useState<{ key: string; issues: FirstIssue[]; issuesAt: string | null; error: string | null } | null>(null);
+  const own = mode === "live" && auth ? auth.token : "";
+  const who = `${mode}|${own}`;
 
-  useEffect(() => {
-    if (!interests.length || mode === "none") return;
-    let alive = true;
-    const run = async () => {
-      try {
-        if (mode === "live" && auth) {
-          const repos = await fetchDiscovery(auth.token, interests);
-          if (alive) setResult({ key: reqKey, repos: repos.map(fromGql), error: null });
-        } else {
-          // Topics Spool's server knows go through it, cached for an hour. Any other goes straight to GitHub on this browser's own allowance.
-          const asked = interests.slice(0, 4);
-          const served = asked.filter((t) => SERVER_TOPICS.has(t));
-          const own = asked.filter((t) => !SERVER_TOPICS.has(t));
-          const [d, extra] = await Promise.all([
-            served.length ? fetch(`/api/discover?topics=${encodeURIComponent(served.join(","))}`).then((r) => r.json() as Promise<Discovery>) : null,
-            Promise.allSettled(own.map((t) => fetchTopicPublic(t))),
-          ]);
-          if (!alive) return;
-          const found = [...(d?.repos ?? []), ...extra.flatMap((r) => (r.status === "fulfilled" ? r.value : []))];
-          const refused = extra.find((r): r is PromiseRejectedResult => r.status === "rejected");
-          setResult({
-            key: reqKey,
-            repos: [...new Map(found.map((r) => [r.full, r])).values()]
-              .sort((a, b) => b.stars - a.stars)
-              .slice(0, 10)
-              .map((r) => ({ ...r, matched: interests.filter((i) => r.topics.includes(i) || r.language?.toLowerCase() === i) })),
-            error: d?.live === false ? LIMITED : refused ? (refused.reason as Error).message : null,
-          });
-        }
-      } catch (e) {
-        if (alive) setResult((prev) => ({ key: reqKey, repos: prev?.repos ?? [], error: e instanceof Error ? e.message : "Search failed." }));
-      }
+  // How the page stood when they arrived. It holds until they leave, so neither a pick nor a watch moves the page under them.
+  const [arrival, setArrival] = useState<{ asking: boolean; watching: boolean } | null>(null);
+  if (ready && !arrival) setArrival({ asking: !readSettings().interests.length, watching: Object.keys(readMeta().watch).length > 0 });
+  // Next keeps a page you left and shows it again later, so leaving is what ends the visit.
+  useEffect(() => () => setArrival(null), []);
+  const asking = !!arrival?.asking && mode !== "sample";
+  const watchLast = mode === "guest" && !!arrival && !arrival.watching;
+
+  // The newest picks, because each search has room for a few and the last one picked has to count.
+  const known = interests.filter(isLanguage);
+  const langs = (known.length ? known.slice(-3) : ["javascript", "python"]).sort().join(",");
+
+  const found = useList(ready, interests.length ? `${interests.join(",")}|${who}` : null, async (signal): Promise<{ repos: Repo[]; error: string | null }> => {
+    if (own) return { repos: (await fetchDiscovery(own, interests.slice(-6), signal)).map(fromGql), error: null };
+    // Topics Spool's server knows go through it, cached for an hour. Any other goes straight to GitHub on this browser's own allowance.
+    const asked = interests.slice(-4);
+    const served = asked.filter((t) => SERVER_TOPICS.has(t));
+    const [d, extra] = await Promise.all([
+      served.length ? fetch(`/api/discover?topics=${encodeURIComponent(served.join(","))}`, { signal }).then((r) => r.json() as Promise<Discovery>) : null,
+      Promise.allSettled(asked.filter((t) => !SERVER_TOPICS.has(t)).map((t) => fetchTopicPublic(t, signal))),
+    ]);
+    const all = [...(d?.repos ?? []), ...extra.flatMap((r) => (r.status === "fulfilled" ? r.value : []))];
+    const refused = extra.find((r) => r.status === "rejected");
+    return {
+      repos: [...new Map(all.map((r) => [r.full, r])).values()]
+        .sort((a, b) => b.stars - a.stars)
+        .slice(0, 10)
+        .map((r) => ({ ...r, matched: interests.filter((i) => r.topics.includes(i) || r.language?.toLowerCase() === i) })),
+      error: d?.live === false ? LIMITED : refused ? (refused.reason as Error).message : null,
     };
-    void run();
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [reqKey]);
+  });
 
   // Apart from the repos, because checking every issue takes about ten seconds.
-  const wanted = interests.length > 0 && mode !== "none" && mode !== "sample";
-  useEffect(() => {
-    if (!wanted) return;
-    let alive = true;
-    const run = async () => {
-      try {
-        const d =
-          mode === "live" && auth
-            ? { ...(await fetchFirstIssues(auth.token, langs.split(","))), live: true }
-            : ((await fetch(`/api/first-issues?langs=${encodeURIComponent(langs)}`).then((r) => r.json())) as FirstIssues);
-        if (alive) setChecked({ key: issuesKey, issues: d.issues ?? [], issuesAt: d.fetchedAt, error: d.live ? null : LIMITED });
-      } catch (e) {
-        if (alive) setChecked({ key: issuesKey, issues: [], issuesAt: null, error: e instanceof Error ? e.message : "Search failed." });
-      }
-    };
-    void run();
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [issuesKey, wanted]);
+  const checked = useList(ready, mode === "sample" ? null : `${langs}|${who}`, async (signal): Promise<FirstIssues> => {
+    if (own) return { ...(await fetchFirstIssues(own, langs.split(","), signal)), live: true };
+    return (await fetch(`/api/first-issues?langs=${encodeURIComponent(langs)}`, { signal })).json();
+  });
 
-  const loading = interests.length > 0 && result?.key !== reqKey;
-  const empty = !interests.length;
-  const repos = useMemo<Repo[] | null>(() => (empty ? [] : (result?.repos ?? null)), [empty, result]);
-  const check = checked?.key === issuesKey ? checked : null;
-  const issues = useMemo<FirstIssue[] | null>(() => (empty ? [] : mode === "sample" ? sampleFirstIssues() : (check?.issues ?? null)), [empty, mode, check]);
-  const issuesError = check?.error ?? null;
-  const issuesAt = issues?.length && check?.issuesAt ? new Date(check.issuesAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : null;
-  const error = (result?.key === reqKey ? result.error : null) ?? issuesError;
+  const repos = found.loading ? null : (found.data?.repos ?? NONE);
+  const issues = useMemo(() => (mode === "sample" ? sampleFirstIssues() : checked.loading ? null : (checked.data?.issues ?? [])), [mode, checked.loading, checked.data]);
+  const issuesAt = issues?.length && checked.data ? new Date(checked.data.fetchedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : null;
+  const error = found.error ?? found.data?.error ?? checked.error ?? (checked.data?.live === false ? LIMITED : null);
 
   const shortlist = useMemo(() => Object.values(meta.shortlist).sort((a, b) => b.addedAt.localeCompare(a.addedAt)), [meta.shortlist]);
   const codes = useMemo(
@@ -132,6 +102,8 @@ export function DiscoverView() {
     [repos, issues, shortlist, mode, meta.watch],
   );
 
+  const watch = <WatchPanel codeFor={(r) => codes.get(r)} />;
+
   return (
     <div className={p.page}>
       <div className={p.head}>
@@ -144,22 +116,82 @@ export function DiscoverView() {
         </div>
       </div>
 
-      <WatchPanel codeFor={(r) => codes.get(r)} />
+      {!watchLast && watch}
 
       <section className={p.panel}>
         <div className={p.panelHead}>
-          <h2>Your interests</h2>
-          <p>Also used to match GSoC orgs and launches on the Programs tab.</p>
+          <h2 id="interests-title">{asking ? "Which languages do you know?" : "Your interests"}</h2>
+          <p>{asking ? "Pick one or more. The list below changes at once, and you can change this later." : "Also used to match GSoC orgs and launches on the Programs tab."}</p>
         </div>
-        <div className={s.interests}>
-          <Interests />
-        </div>
+        <div className={s.interests}>{asking ? <FirstLanguages labelledBy="interests-title" /> : <Interests />}</div>
       </section>
 
       {error && <p className={p.error}>{error}</p>}
 
       <div className={p.grid2}>
-        <section className={p.panel} aria-busy={loading}>
+        <section className={p.panel} aria-busy={checked.loading}>
+          <div className={p.panelHead}>
+            <div>
+              <h2>Good first issues</h2>
+              {mode === "sample" ? (
+                <p>Invented issues that show how the list looks.</p>
+              ) : (
+                <p>
+                  Opened in the last 90 days, in active repos with 30 stars or more.
+                  {issuesAt && ` When Spool checked at ${issuesAt} each had no assignee, no linked pull request and no comment from outside the project.`}
+                  {!known.length && " Showing Python and JavaScript until you pick."}
+                </p>
+              )}
+            </div>
+            {mode === "sample" ? <span className={p.tag}>Sample data</span> : <span className={`${p.tag} ${p.tagLive}`}>Live from GitHub</span>}
+          </div>
+          {!issues ? (
+            <div className={p.loading}>
+              <span className="shimmer">Checking issues on GitHub. This takes about 10 seconds.</span>
+            </div>
+          ) : issues.length === 0 ? (
+            !error && <p className={p.empty}>No good first issue in your languages passed the check just now. Try another language.</p>
+          ) : (
+            <ul className={p.list}>
+              {issues.map((i) => (
+                <li key={i.id} className={`${p.item} ${s.issue}`}>
+                  <Callsign repo={i.repository.nameWithOwner} size="sm" code={codes.get(i.repository.nameWithOwner)} />
+                  <div className={p.itemMain}>
+                    <a href={i.url} target="_blank" rel="noreferrer" className={p.itemTitle}>
+                      {i.title}
+                    </a>
+                    <span className={p.itemSub}>
+                      {i.repository.nameWithOwner}#{i.number} · {i.repository.primaryLanguage?.name ?? "—"} · {compactStars(i.repository.stargazerCount)} stars ·{" "}
+                      {fmtDate(i.createdAt)}
+                    </span>
+                  </div>
+                  <span className={s.comments} title="Comments">
+                    <MessageSquare size={14} aria-hidden="true" /> {i.comments.totalCount}
+                  </span>
+                  {mode !== "sample" &&
+                    (() => {
+                      const key = watchKey(i.repository.nameWithOwner, i.number);
+                      const on = !!meta.watch[key];
+                      return (
+                        <button
+                          type="button"
+                          className={p.iconBtn}
+                          aria-pressed={on}
+                          title={on ? "Stop watching" : "Watch this issue"}
+                          onClick={() => (on ? unwatchIssue(key) : watchIssue({ repo: i.repository.nameWithOwner, number: i.number, title: i.title, url: i.url }))}
+                        >
+                          <Eye size={16} aria-hidden="true" />
+                          <span className="sr-only">{on ? `Stop watching ${i.title}` : `Watch ${i.title}`}</span>
+                        </button>
+                      );
+                    })()}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
+        <section className={p.panel} aria-busy={found.loading}>
           <div className={p.panelHead}>
             <div>
               <h2>Young repos</h2>
@@ -172,9 +204,9 @@ export function DiscoverView() {
               <span className="shimmer">Searching GitHub…</span>
             </div>
           ) : repos.length === 0 ? (
-            <p className={p.empty}>{interests.length ? "No young repos matched. Try a broader topic." : "Add an interest to start."}</p>
+            <p className={p.empty}>{interests.length ? "No young repos matched. Try a broader topic." : "Pick a language or topic to see young repos."}</p>
           ) : (
-            <ul className={p.list} data-loading={loading || undefined}>
+            <ul className={p.list}>
               {repos.map((r) => {
                 const saved = !!meta.shortlist[r.full];
                 return (
@@ -216,68 +248,9 @@ export function DiscoverView() {
             </ul>
           )}
         </section>
-
-        <section className={p.panel}>
-          <div className={p.panelHead}>
-            <div>
-              <h2>Good first issues</h2>
-              {mode === "sample" ? (
-                <p>Invented issues that show how the list looks.</p>
-              ) : (
-                <p>
-                  Opened in the last 90 days, in active repos with 30 stars or more.
-                  {issuesAt && ` When Spool checked at ${issuesAt} each had no assignee, no linked pull request and no comment from outside the project.`}
-                </p>
-              )}
-            </div>
-            {mode === "sample" ? <span className={p.tag}>Sample data</span> : <span className={`${p.tag} ${p.tagLive}`}>Live from GitHub</span>}
-          </div>
-          {!issues ? (
-            <div className={p.loading}>
-              <span className="shimmer">Checking issues on GitHub. This takes about 10 seconds.</span>
-            </div>
-          ) : issues.length === 0 ? (
-            !issuesError && <p className={p.empty}>{empty ? "Add an interest to start." : "No good first issue in your languages passed the check just now. Try another language."}</p>
-          ) : (
-            <ul className={p.list}>
-              {issues.map((i) => (
-                <li key={i.id} className={`${p.item} ${s.issue}`}>
-                  <Callsign repo={i.repository.nameWithOwner} size="sm" code={codes.get(i.repository.nameWithOwner)} />
-                  <div className={p.itemMain}>
-                    <a href={i.url} target="_blank" rel="noreferrer" className={p.itemTitle}>
-                      {i.title}
-                    </a>
-                    <span className={p.itemSub}>
-                      {i.repository.nameWithOwner}#{i.number} · {i.repository.primaryLanguage?.name ?? "—"} · {compactStars(i.repository.stargazerCount)} stars ·{" "}
-                      {fmtDate(i.createdAt)}
-                    </span>
-                  </div>
-                  <span className={s.comments} title="Comments">
-                    <MessageSquare size={14} aria-hidden="true" /> {i.comments.totalCount}
-                  </span>
-                  {mode !== "sample" &&
-                    (() => {
-                      const key = watchKey(i.repository.nameWithOwner, i.number);
-                      const on = !!meta.watch[key];
-                      return (
-                        <button
-                          type="button"
-                          className={p.iconBtn}
-                          aria-pressed={on}
-                          title={on ? "Stop watching" : "Watch this issue"}
-                          onClick={() => (on ? unwatchIssue(key) : watchIssue({ repo: i.repository.nameWithOwner, number: i.number, title: i.title, url: i.url }))}
-                        >
-                          <Eye size={16} aria-hidden="true" />
-                          <span className="sr-only">{on ? `Stop watching ${i.title}` : `Watch ${i.title}`}</span>
-                        </button>
-                      );
-                    })()}
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
       </div>
+
+      {watchLast && watch}
 
       <section className={p.panel}>
         <div className={p.panelHead}>

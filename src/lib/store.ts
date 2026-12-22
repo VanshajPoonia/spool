@@ -123,7 +123,7 @@ export type Settings = {
 };
 
 const settingsStore = createStore<Settings>("spool:settings", {
-  interests: ["typescript", "rust", "cli", "devtools"],
+  interests: [],
   staleDays: 14,
   youOrder: "oldest",
   demo: false,

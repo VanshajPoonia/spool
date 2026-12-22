@@ -1,13 +1,33 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { updateSettings, useSettings } from "@/lib/store";
-import { SUGGESTED_TOPICS } from "@/lib/topics";
+import { FIRST_LANGUAGES, SUGGESTED_TOPICS } from "@/lib/topics";
+import { useInterests } from "./useInterests";
 import s from "./interests.module.css";
+
+/* The first question on Discover, for someone who has picked nothing yet. */
+export function FirstLanguages({ labelledBy }: { labelledBy: string }) {
+  const { interests } = useSettings();
+  return (
+    <div className={s.ask} role="group" aria-labelledby={labelledBy}>
+      {FIRST_LANGUAGES.map((l) => {
+        const on = interests.includes(l);
+        return (
+          <button key={l} type="button" aria-pressed={on} onClick={() => updateSettings({ interests: on ? interests.filter((x) => x !== l) : [...interests, l] })}>
+            {on && <Check size={14} aria-hidden="true" />}
+            {l}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export function Interests({ compact = false }: { compact?: boolean }) {
   const { interests } = useSettings();
+  const shown = useInterests();
   const [draft, setDraft] = useState("");
 
   const add = (raw: string) => {
@@ -22,17 +42,19 @@ export function Interests({ compact = false }: { compact?: boolean }) {
     setDraft("");
   };
 
-  const suggestions = SUGGESTED_TOPICS.filter((x) => !interests.includes(x)).slice(0, compact ? 6 : 10);
+  const suggestions = SUGGESTED_TOPICS.filter((x) => !shown.includes(x)).slice(0, compact ? 6 : 10);
 
   return (
     <div className={s.wrap}>
       <ul className={s.list} aria-label="Your interests">
-        {interests.map((t) => (
-          <li key={t}>
+        {shown.map((t) => (
+          <li key={t} data-sample={shown !== interests || undefined}>
             <span>{t}</span>
-            <button type="button" onClick={() => remove(t)} aria-label={`Remove ${t}`}>
-              <X size={13} aria-hidden="true" />
-            </button>
+            {shown === interests && (
+              <button type="button" onClick={() => remove(t)} aria-label={`Remove ${t}`}>
+                <X size={13} aria-hidden="true" />
+              </button>
+            )}
           </li>
         ))}
         <li className={s.add}>
