@@ -7,9 +7,18 @@ type Next = (at: string, ctx: unknown) => unknown;
 const STUB = "file:///next-stub.cjs";
 (nodeModule as unknown as { registerHooks(h: object): void }).registerHooks({
   resolve: (spec: string, ctx: unknown, next: Next) => (spec === "server-only" || spec === "next/cache" ? { url: STUB, format: "commonjs", shortCircuit: true } : next(spec, ctx)),
-  load: (url: string, ctx: unknown, next: Next) => (url === STUB ? { format: "commonjs", source: "exports.cacheLife = () => {};", shortCircuit: true } : next(url, ctx)),
+  load: (url: string, ctx: unknown, next: Next) => (url === STUB ? { format: "commonjs", source: "exports.cacheLife = (life) => globalThis.lives.push(life);", shortCircuit: true } : next(url, ctx)),
 });
+const lives: unknown[] = [];
+(globalThis as unknown as { lives: unknown[] }).lives = lives;
 const server = () => import("../src/lib/programs");
+
+/* How long the answer of one cached function is kept. The function itself decides last, after the ones inside it. */
+async function kept(ask: () => Promise<unknown>) {
+  lives.length = 0;
+  await ask();
+  return lives.at(-1);
+}
 
 type Req = { q: string; token: string | null; path: string };
 
@@ -102,4 +111,39 @@ test("the server's young repos are small and not adult, with a token and without
     assert.deepEqual((await discover(["cli"])).repos.map((r) => r.full), ["a/tool"]);
     assert.match(asked[0].q, / stars:26\.\.2999 archived:false/);
   }
+});
+
+const LFX = "| Activity | Dates (2027) |\n|---|---|\n| Mentee Applications Open | Wed, Feb 3, 00:00 UTC - Tue, Feb 16, 23:59 UTC |";
+/* Every outside source the pages read, answering well. */
+const sources = ({ path }: Req) => {
+  if (path === "/api/program/") return Response.json([{ slug: "2027", phase: "program_announce", is_active: true, milestones: [] }]);
+  if (path.endsWith("/organizations/")) return Response.json([{ name: "A", slug: "a", tagline: "" }]);
+  if (path === "/apply") return new Response('"batch_name_long":"Spring 2027","deadline":"February 15"');
+  if (path.startsWith("/cncf/mentoring/")) return new Response(LFX);
+  if (path.endsWith("/repositories")) return Response.json({ items: [] });
+  return path.endsWith(".json") ? Response.json([]) : new Response("<feed></feed>");
+};
+const down = () => new Response("", { status: 503 });
+
+test("a source that answered is kept for hours, and one that failed for 5 minutes", async (t) => {
+  const p = await server();
+  const { SOON } = await import("../src/lib/lives");
+  let answer: (r: Req) => Response = sources;
+  github(t, null, (r) => answer(r));
+  const readers = { ...p, topic: () => p.discoverTopic("cli", "2026-07-01"), search: () => p.discover(["cli"]) };
+  for (const name of ["getGsoc", "getGsocBrowser", "getYC", "getLfxTerms", "getLaunches", "getProgramNews", "getYcOpenSource", "getPrograms", "topic", "search"] as const) {
+    answer = sources;
+    assert.equal(await kept(readers[name]), "hours", name);
+    answer = down;
+    assert.deepEqual(await kept(readers[name]), SOON, name);
+  }
+});
+
+test("Product Hunt and the blogs never shorten the front page's life, and a missing date does", async (t) => {
+  const { getPrograms } = await server();
+  const { SOON } = await import("../src/lib/lives");
+  let broken = /^\/feed|\/feed\/$|feed\.xml$|\/posts\/default$|\.json$/;
+  github(t, null, (r) => (broken.test(r.path) ? down() : sources(r)));
+  assert.equal(await kept(getPrograms), "hours");
+  for (broken of [/^\/apply$/, /^\/cncf\//, /organizations/]) assert.deepEqual(await kept(getPrograms), SOON, String(broken));
 });
