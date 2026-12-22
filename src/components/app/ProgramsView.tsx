@@ -14,6 +14,7 @@ import type { Programs } from "@/lib/programs";
 import { updateSettings, useAuth, useSettings } from "@/lib/store";
 import { fmtDate } from "@/lib/time";
 import { useBoard } from "./BoardProvider";
+import { useInterests } from "./useInterests";
 import p from "./page.module.css";
 import s from "./programs.module.css";
 
@@ -66,7 +67,8 @@ function Countdown({ label, days, sub, href }: { label: string; days: number | n
 export function ProgramsView({ data }: { data: Programs }) {
   const { mode, now, login } = useBoard();
   const auth = useAuth();
-  const { interests, guestLogin } = useSettings();
+  const { guestLogin } = useSettings();
+  const interests = useInterests();
   const [onlyRelevant, setOnlyRelevant] = useState(true);
   const [feed, setFeed] = useState<"programs" | "launches">("programs");
   const [liveOct, setLiveOct] = useState<Oct | null>(null);

@@ -44,19 +44,32 @@ function moveFor({ node: n, read }: PublicPr, login: string, staleDays: number, 
 
 export function nextMoves(board: PublicBoard, staleDays: number, now: number) {
   const moves: Move[] = [];
-  const counts = { them: 0, unread: 0, cold: 0 };
-  for (const p of board.prs) {
+  const lists: Record<"later" | "them" | "unread" | "cold", PublicPr[]> = { later: [], them: [], unread: [], cold: [] };
+  const prs = [...board.prs].sort((a, b) => b.node.updatedAt.localeCompare(a.node.updatedAt));
+  for (const p of prs) {
     if (isCold(p.node.updatedAt, now)) {
-      counts.cold++;
+      lists.cold.push(p);
       continue;
     }
     const m = moveFor(p, board.login, staleDays, now);
-    if (typeof m === "string") counts[m]++;
+    if (typeof m === "string") lists[m].push(p);
     else moves.push(m);
   }
   // Newest first inside each kind, while the reviewer still has it in mind.
   moves.sort((a, b) => ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind) || b.lastAt.localeCompare(a.lastAt));
-  return { moves, top: moves.slice(0, 3), more: Math.max(0, moves.length - 3), ...counts, unlisted: Math.max(0, board.total - board.prs.length) };
+  const later = new Set(moves.slice(3).map((m) => m.id));
+  lists.later = prs.filter((p) => later.has(p.node.id));
+  return {
+    moves,
+    top: moves.slice(0, 3),
+    more: lists.later.length,
+    /** the PRs behind each count, newest first */
+    lists,
+    them: lists.them.length,
+    unread: lists.unread.length,
+    cold: lists.cold.length,
+    unlisted: Math.max(0, board.total - board.prs.length),
+  };
 }
 
 const DAY = 86400000;

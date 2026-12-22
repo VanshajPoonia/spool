@@ -247,9 +247,12 @@ export function AppShell({ children }: { children: ReactNode }) {
       <Alerts />
       <CommandPalette />
       <div className={s.shell}>
+        <a href="#page" className={s.skip}>
+          Skip to the page
+        </a>
         <Sidebar />
         <MobileBar />
-        <main className={s.main}>
+        <main id="page" tabIndex={-1} className={s.main}>
           <div className={s.panel}>
             <Body>{children}</Body>
           </div>

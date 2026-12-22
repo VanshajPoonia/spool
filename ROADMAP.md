@@ -53,13 +53,15 @@ Lives in `components/landing/Pickup.tsx` (the new section after Stalled), `Tour.
 - [x] "The same bay on your phone": a phone drawn at 390 pixels with Today folded to a line, follows on two lines and Search in the top bar. Today folds and the search filters as you type. Send feedback sits under it
 
 ### Phase 12: Three moves
-Lives in `app/moves/page.tsx`, `components/moves/`, `lib/public-board.ts` (the searches and thread reads), `lib/moves.ts` (what counts as a move and in what order), `lib/pace.ts` (how long outside PRs take to merge), `publicBoardStore` and `paceStore` in `lib/store.ts`, `movesReminder` in `lib/ics.ts` and the form in `Hero.tsx`.
+Lives in `app/moves/page.tsx`, `components/moves/`, `lib/public-board.ts` (the searches and thread reads), `lib/moves.ts` (what counts as a move and in what order), `lib/pace.ts` (how long outside PRs take to merge), `publicBoardStore` and `paceStore` in `lib/store.ts`, `movesReminder` in `lib/ics.ts` and the form in `Hero.tsx`. The way in for a guest lives in `ConnectPanel.tsx`, `DiscoverView.tsx` with `useList.ts` and `lib/ask.ts`, `lib/http.ts`, `openThread.ts` and the menu in `SiteNav.tsx`.
 
 `/moves#name` is not a public profile. Spool stores nothing about anyone and publishes nothing: the browser reads public data from GitHub and keeps the last answer for itself.
 
 - [ ] Step 1: type a GitHub username and get the three open PRs that need you next, with no token
 - [ ] Step 2: under a move that asks about a merge or a reply, say how long outside PRs usually take to merge in that repo
 - [ ] Step 3: a weekday reminder as a calendar file, and what changed since your last visit
+- [ ] Step 4: the way in without a token. The Bay starts with the username form and the dates you follow. The PRs behind each count are links. Discover asks which languages you know and puts first issues first. A list that failed says so and offers another try. The front page has a menu on a phone
+- [ ] Step 5: Cmd+K opens a thread from the board itself, and `j`, `k` and `s` keep your place in the list
 
 ## Waiting on you
 
@@ -94,8 +96,8 @@ Each lives in a place that already exists.
 - Notifications only fire while a Spool tab is open, because there's no server or service worker. Push to a closed browser would need a service worker plus a push service, which is a bigger decision.
 - Years in GSoC go back only as far as the program API publishes org lists (2022 today).
 - A guest's 60 calls an hour are per network, not per person: people behind one office or campus address share them.
-- Guest searches on the server use the `GITHUB_TOKEN` owner's GraphQL allowance, 5,000 points an hour. A repo search is a point and a language of good first issues a few more. Results are cached for an hour, and a failed search isn't cached. Without the token they fall back to REST search, where the whole site shares 10 searches a minute and a busy cold start can show "rate-limiting, try again in a minute". Those searches are limited to the 30 names in `src/lib/topics.ts`. Any other interest a guest types is searched from their browser, within GitHub's 10 searches a minute.
-- Good first issues, for guests and tokens alike, start from active repos and leave out any issue that someone outside the project has commented on. The check takes about 10 seconds a language, and someone can still ask for an issue in the two hours a list may be kept.
+- Guest searches on the server use the `GITHUB_TOKEN` owner's GraphQL allowance, 5,000 points an hour. A repo search is a point and a language of good first issues a few more. Results are cached for an hour, and a failed search isn't cached. Without the token they fall back to REST search, where the whole site shares 10 searches a minute and a busy cold start can show "GitHub isn't answering searches right now". Those searches are limited to the 30 names in `src/lib/topics.ts`. Any other interest a guest types is searched from their browser, within GitHub's 10 searches a minute.
+- Good first issues, for guests and tokens alike, start from active repos and leave out any issue that someone outside the project has commented on. The check takes about 10 seconds a language, and someone can still ask for an issue in the hour and a half a list may be kept.
 - A guest's October count sees public PRs only, and GitHub allows 10 searches a minute without a token, shared by everyone on the same network.
 - The plan only sees what the board loads: a thread that drops off the board (say, merged more than 21 days ago) leaves the plan too, though its placement and priority stay saved.
 - Watched-issue cards show what Discover last checked; the Plan tab never asks GitHub itself.

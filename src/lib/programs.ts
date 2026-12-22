@@ -3,7 +3,8 @@ import { cacheLife } from "next/cache";
 import { feedPosts, parseLfxTimeline, pickNews, unescapeHtml, type LfxMilestone, type NewsPost } from "./feeds";
 import type { FirstIssue } from "./github";
 import { findFirstIssues, firstIssueQueries, firstIssueRepos, pickFirstIssues } from "./first-issues";
-import { newestList } from "./gsoc";
+import { newestList, orgList } from "./gsoc";
+import { programsAnswered, SOON } from "./lives";
 import { topicQualifier } from "./topics";
 import { isAdult, youngRepos } from "./young";
 
@@ -60,6 +61,9 @@ export type Programs = {
   fetchedAt: string;
 };
 
+/* Called once by each cached reader, when it knows how the asking went. */
+const keep = (answered: boolean) => (answered ? cacheLife("hours") : cacheLife(SOON));
+
 const UA = { "User-Agent": "Spool (open source dashboard)" };
 
 // A source that hangs gives up after 15 seconds, so one slow site can't stall a page or fail a build.
@@ -81,7 +85,12 @@ async function gsocList(year: string): Promise<RawOrg[] | null> {
 
 export async function getGsoc(): Promise<Gsoc | null> {
   "use cache";
-  cacheLife("hours");
+  const gsoc = await readGsoc();
+  keep(!!gsoc && orgList(gsoc) !== "failed");
+  return gsoc;
+}
+
+async function readGsoc(): Promise<Gsoc | null> {
   try {
     const res = await get("https://summerofcode.withgoogle.com/api/program/");
     if (!res.ok) return null;
@@ -115,7 +124,12 @@ export async function getGsoc(): Promise<Gsoc | null> {
 
 export async function getYC(): Promise<YC | null> {
   "use cache";
-  cacheLife("hours");
+  const yc = await readYC();
+  keep(!!yc);
+  return yc;
+}
+
+async function readYC(): Promise<YC | null> {
   try {
     const res = await get("https://www.ycombinator.com/apply");
     if (!res.ok) return null;
@@ -138,10 +152,15 @@ export async function getYC(): Promise<YC | null> {
 
 export async function getLaunches(): Promise<Launch[]> {
   "use cache";
-  cacheLife("hours");
+  const launches = await readLaunches();
+  keep(!!launches);
+  return launches ?? [];
+}
+
+async function readLaunches(): Promise<Launch[] | null> {
   try {
     const res = await get("https://www.producthunt.com/feed");
-    if (!res.ok) return [];
+    if (!res.ok) return null;
     const xml = await res.text();
     const entries = xml.split("<entry>").slice(1);
     return entries.slice(0, 30).map((e) => {
@@ -153,7 +172,7 @@ export async function getLaunches(): Promise<Launch[]> {
       return { title, tagline, url, published };
     });
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -206,7 +225,12 @@ const orgKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 export async function getGsocBrowser(): Promise<GsocBrowser | null> {
   "use cache";
-  cacheLife("hours");
+  const browser = await readGsocBrowser();
+  keep(!!browser);
+  return browser;
+}
+
+async function readGsocBrowser(): Promise<GsocBrowser | null> {
   try {
     const res = await get("https://summerofcode.withgoogle.com/api/program/");
     if (!res.ok) return null;
@@ -277,8 +301,8 @@ export async function getGsocBrowser(): Promise<GsocBrowser | null> {
 
 export async function getPrograms(): Promise<Programs> {
   "use cache";
-  cacheLife("hours");
   const [gsoc, yc, launches, lfx, news, ycAll] = await Promise.all([getGsoc(), getYC(), getLaunches(), getLfxTerms(), getProgramNews(), getYcOpenSource()]);
+  keep(programsAnswered({ gsoc, yc, lfx }));
   const ycOpen = ycAll ? { total: ycAll.companies.length, hiring: ycAll.companies.filter((c) => c.hiring).length, latest: ycAll.companies.slice(0, 5) } : null;
   return { gsoc, yc, launches, lfx, news, ycOpen, fetchedAt: new Date().toISOString() };
 }
@@ -323,7 +347,12 @@ type RawYc = {
 
 export async function getYcOpenSource(): Promise<YcOpenSource | null> {
   "use cache";
-  cacheLife("hours");
+  const open = await readYcOpenSource();
+  keep(!!open);
+  return open;
+}
+
+async function readYcOpenSource(): Promise<YcOpenSource | null> {
   try {
     const [res, meta] = await Promise.all([
       get("https://yc-oss.github.io/api/tags/open-source.json"),
@@ -358,7 +387,6 @@ const TERMS = ["01-Mar-May", "02-Jun-Aug", "03-Sep-Nov"];
 
 export async function getLfxTerms(): Promise<LfxTerm[]> {
   "use cache";
-  cacheLife("hours");
   const y = new Date().getFullYear();
   const pages = [y, y + 1].flatMap((year) => TERMS.map((term) => ({ year, term })));
   const terms = await Promise.all(
@@ -375,7 +403,9 @@ export async function getLfxTerms(): Promise<LfxTerm[]> {
       }
     }),
   );
-  return terms.filter((t): t is LfxTerm => t !== null);
+  const out = terms.filter((t) => t !== null);
+  keep(out.length > 0);
+  return out;
 }
 
 /* ---------- program news: the blogs the owner's tracker follows, read the same way ---------- */
@@ -389,22 +419,22 @@ const NEWS_FEEDS: { source: string; url: string; only?: RegExp }[] = [
 
 export async function getProgramNews(): Promise<NewsPost[]> {
   "use cache";
-  cacheLife("hours");
   const since = Date.now() - 180 * 86400000;
   const lists = await Promise.all(
     NEWS_FEEDS.map(async (f) => {
       try {
         const res = await get(f.url);
-        if (!res.ok) return [];
+        if (!res.ok) return null;
         return feedPosts(await res.text())
           .filter((p) => (!f.only || f.only.test(p.title)) && Date.parse(p.published) > since)
           .map((p) => ({ ...p, source: f.source }));
       } catch {
-        return [];
+        return null;
       }
     }),
   );
-  return pickNews(lists);
+  keep(lists.every((l) => l !== null));
+  return pickNews(lists.map((l) => l ?? []));
 }
 
 /* ---------- repo discovery (unauthenticated search, cached per topic) ---------- */
@@ -431,7 +461,12 @@ type RepoNode = {
 
 export async function discoverTopic(topic: string, sinceDay: string): Promise<FoundRepo[] | null> {
   "use cache";
-  cacheLife("hours");
+  const repos = await readTopic(topic, sinceDay);
+  keep(!!repos);
+  return repos;
+}
+
+async function readTopic(topic: string, sinceDay: string): Promise<FoundRepo[] | null> {
   const q = youngRepos(topicQualifier(topic), sinceDay);
   if (process.env.GITHUB_TOKEN) {
     try {
@@ -496,7 +531,6 @@ export type Discovery = { repos: FoundRepo[]; live: boolean; topics: string[]; f
 
 export async function discover(topics: string[]): Promise<Discovery> {
   "use cache";
-  cacheLife("hours");
   const since = new Date(Date.now() - 150 * 86400000).toISOString().slice(0, 10);
   const picked = topics.slice(0, 4);
   const results = await Promise.all(picked.map((t) => discoverTopic(t, since)));
@@ -510,9 +544,11 @@ export async function discover(topics: string[]): Promise<Discovery> {
     }
   }
   repos.sort((a, b) => b.stars - a.stars);
+  const live = results.some((r) => r !== null);
+  keep(live);
   return {
     repos: repos.slice(0, 10),
-    live: results.some((r) => r !== null),
+    live,
     topics: picked,
     fetchedAt: new Date().toISOString(),
   };

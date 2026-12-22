@@ -5,6 +5,28 @@
   min-height: 100dvh;
 }
 
+/* the first Tab on any page: past the sidebar and into the page */
+.skip {
+  position: fixed;
+  z-index: 70;
+  top: 12px;
+  left: 12px;
+  display: inline-flex;
+  align-items: center;
+  height: 44px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--console);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.skip:not(:focus) {
+  transform: translateY(-80px);
+}
+
 /* ---------- sidebar ---------- */
 
 .side {
@@ -298,6 +320,11 @@
 .main {
   min-width: 0;
   padding: 8px 8px 8px 0;
+}
+
+/* it takes focus only from the skip link, so the next Tab starts in the page */
+.main:focus {
+  outline: none;
 }
 
 .panel {

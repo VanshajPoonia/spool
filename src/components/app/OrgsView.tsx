@@ -80,7 +80,7 @@ export function OrgsView() {
           <h1 className={p.h1}>Orgs</h1>
           <p className={p.lede}>
             The places you&rsquo;re investing in, and why: a job, GSoC, a program, or for fun. Give each a status, a next step and a date. Dates within two weeks
-            show on the board. All of it stays in this browser.
+            show at the top of your Bay. All of it stays in this browser.
           </p>
         </div>
         {sample && <span className={p.tag}>Sample data</span>}

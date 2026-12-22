@@ -127,13 +127,67 @@
   display: none;
 }
 
+.menu {
+  display: none;
+}
+
 @media (max-width: 960px) {
   .links {
     display: none;
   }
   .nav {
-    grid-template-columns: auto 1fr auto;
+    grid-template-columns: auto auto;
+    justify-content: space-between;
     height: 56px;
+  }
+  .menu {
+    display: block;
+  }
+  .menu summary {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    /* the word itself ends on the bar's edge */
+    margin-right: -10px;
+    padding: 0 10px;
+    border-radius: 8px;
+    color: var(--ink);
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    list-style: none;
+  }
+  .menu summary::-webkit-details-marker {
+    display: none;
+  }
+  /* hangs from the bar's right edge, and scrolls by itself on a short screen */
+  .menu nav {
+    position: absolute;
+    top: calc(100% + 6px);
+    right: var(--edge);
+    display: grid;
+    width: 260px;
+    max-width: calc(100vw - 2 * var(--edge));
+    max-height: calc(100dvh - 56px - 24px);
+    padding: 6px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 12px;
+    background: var(--bay-2);
+    box-shadow: inset 0 0 0 1px var(--rule-2), var(--lift);
+  }
+  .menu a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 8px;
+    color: var(--ink);
+    font-size: 15px;
+    text-decoration: none;
+  }
+  .menu a:hover {
+    background: color-mix(in oklab, var(--ink) 5%, transparent);
   }
 }
 
@@ -149,5 +203,12 @@
   }
   .divider {
     margin: 0 6px 0 2px;
+  }
+}
+
+/* the smallest phones: the menu matters more than the printer's sound */
+@media (max-width: 359px) {
+  .sound {
+    display: none;
   }
 }

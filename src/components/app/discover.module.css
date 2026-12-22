@@ -2,6 +2,16 @@
   padding-top: 14px;
 }
 
+.failed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 18px 4px;
+  color: var(--ink);
+  font-size: 14px;
+}
+
 .repo {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
