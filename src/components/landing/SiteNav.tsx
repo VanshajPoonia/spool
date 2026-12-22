@@ -34,11 +34,18 @@ function Menu() {
       setOpen(false);
       ref.current?.querySelector("summary")?.focus();
     };
+    const shut = () => setOpen(false);
     window.addEventListener("pointerdown", press);
     window.addEventListener("keydown", esc);
+    window.addEventListener("pagehide", shut);
+    window.addEventListener("pageshow", shut);
     return () => {
+      // Next keeps this page when they go Back and shows it again later, so leaving closes the menu too.
+      shut();
       window.removeEventListener("pointerdown", press);
       window.removeEventListener("keydown", esc);
+      window.removeEventListener("pagehide", shut);
+      window.removeEventListener("pageshow", shut);
     };
   }, [open]);
   return (
