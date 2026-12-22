@@ -1,5 +1,5 @@
 import type { OrgPlan } from "./orgs";
-import { gsocStations, hacktoberfest, parseMonthDay } from "./program-dates";
+import { gsocStations, hacktoberfest, ycDeadline } from "./program-dates";
 import type { Programs } from "./programs";
 
 /*
@@ -29,7 +29,7 @@ export function programDeadlines(data: Programs, follow: string[], now: number):
   const want = new Set(follow);
   const out: Deadline[] = [];
   if (want.has("yc") && data.yc && !data.yc.afterDeadline) {
-    const d = parseMonthDay(data.yc.deadline, now, false);
+    const d = ycDeadline(data.yc, now);
     if (d) out.push({ key: "yc", label: `YC ${data.yc.batch} applications close`, date: d.toISOString(), detail: `Decisions ${data.yc.decisions}`, href: data.yc.applyUrl });
   }
   if (want.has("hacktoberfest")) {

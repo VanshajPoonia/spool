@@ -45,6 +45,25 @@ test("the wait for organisations names the day only while it's ahead", () => {
   assert.equal(orgsOutText({ year: "2028", milestones: [] }, 0), "The 2028 organisations aren’t in yet.");
 });
 
-test("the phase Google uses before organisations apply reads as a word", () => {
-  assert.equal(gsocPhase("program_announce"), "ANNOUNCED");
+test("every phase name Google uses reads as whole words, and so does a new one", () => {
+  const names = [
+    ["draft", "NOT ANNOUNCED"],
+    ["program_created", "NOT ANNOUNCED"],
+    ["program_announce", "ANNOUNCED"],
+    ["org_application_open", "ORGS APPLY"],
+    ["org_application_approval", "ORG REVIEW"],
+    ["orgs_notified", "ORGS TOLD"],
+    ["orgs_announced", "ORGS OUT"],
+    ["proposal_open", "PROPOSALS OPEN"],
+    ["proposal_ranking", "REVIEWING"],
+    ["slot_allocation", "SHARING SLOTS"],
+    ["slot_allocation_closed", "SLOTS SET"],
+    ["projects_announced", "PROJECTS SET"],
+    ["projects_public", "PROJECTS OUT"],
+    ["project_work", "CODING"],
+    ["program_complete", "COMPLETE"],
+    ["program_archived", "ENDED"],
+  ];
+  assert.deepEqual(names.map(([n]) => [n, gsocPhase(n)]), names);
+  assert.equal(gsocPhase("org_mentor_signup"), "ORG MENTOR SIGNUP");
 });

@@ -7,7 +7,7 @@ import { PrintText } from "@/components/print/PrintText";
 import { FACES } from "@/lib/faces";
 import type { Programs as ProgramsData } from "@/lib/programs";
 import { fmtDate, useNow } from "@/lib/time";
-import { daysUntil, gsocNext, gsocPhase, hacktoberfest, parseMonthDay } from "@/lib/program-dates";
+import { daysUntil, gsocNext, gsocPhase, hacktoberfest, ycClosed, ycDeadline } from "@/lib/program-dates";
 import { LiveTag } from "./LiveTag";
 import { useSectionFace } from "./mood";
 import { SectionHead } from "./SectionHead";
@@ -51,7 +51,8 @@ export function Programs({ data }: { data: ProgramsData }) {
   const g = data.gsoc;
   const next = g && now ? gsocNext(g, now) : null;
   const yc = data.yc;
-  const ycDeadline = yc && now ? parseMonthDay(yc.deadline, now, yc.afterDeadline) : null;
+  const ycDay = yc && now ? ycDeadline(yc, now) : null;
+  const closed = !!yc && ycClosed(yc, now);
   const hf = now ? hacktoberfest(now) : null;
   const [feed, setFeed] = useState<"programs" | "launches">("programs");
   const items =
@@ -69,9 +70,9 @@ export function Programs({ data }: { data: ProgramsData }) {
       code: "YC",
       program: "Y Combinator",
       href: yc.applyUrl,
-      event: yc.afterDeadline ? `${yc.batch}: late applications` : `${yc.batch}: applications close`,
-      days: yc.afterDeadline || !ycDeadline || !now ? null : daysUntil(ycDeadline.toISOString(), now),
-      date: yc.afterDeadline ? `Closed ${yc.deadline}` : yc.deadline,
+      event: closed ? `${yc.batch}: applications closed` : `${yc.batch}: applications close`,
+      days: closed || !ycDay || !now ? null : daysUntil(ycDay.toISOString(), now),
+      date: closed ? `Closed ${yc.deadline}` : yc.deadline,
       detail: (
         <>
           Decisions by {yc.decisions}

@@ -5,6 +5,8 @@ import { KeyboardEvent, useMemo, useRef, useState } from "react";
 import { NAV } from "@/components/app/nav";
 import { PrintText } from "@/components/print/PrintText";
 import { setPrefs, usePrefs } from "@/lib/prefs";
+import { contributorDates, type ProgramDates } from "@/lib/program-dates";
+import { fmtDate, useNow } from "@/lib/time";
 import { useSectionFace } from "./mood";
 import s from "./footer.module.css";
 
@@ -12,20 +14,19 @@ const COLS = 24;
 const ROWS = 3;
 // On phones the same message wraps onto a narrower, taller strip so the print stays legible.
 const NCOLS = 12;
-// six rows: a deadline wraps to two lines and keeps its date whole ("APPLY BY" / "NOV 2")
+// six rows: a date's name can wrap to three lines ("LFX" / "APPLICATIONS" / "CLOSE")
 const NROWS = 6;
 const PRINTABLE = /^[A-Z0-9 .,:;!?'"\-_/\\()<>^~*+=#$%&@|]$/;
 
 const MONTHS = /^(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*$/;
-const SEASONS = /^(WINTER|SPRING|SUMMER|FALL)$/;
 
-/* Words to wrap, with a date kept whole: "NOV 2" and "WINTER 2027" never split across rows. */
+/* Words to wrap, with a date kept whole: "NOV 2" never splits across rows. */
 function tokens(line: string) {
   const words = line.split(" ").filter(Boolean);
   const out: string[] = [];
   for (let i = 0; i < words.length; i++) {
     const next = words[i + 1];
-    if (next && /^\d{1,4}$/.test(next) && (MONTHS.test(words[i]) || SEASONS.test(words[i]))) {
+    if (next && /^\d{1,2}$/.test(next) && MONTHS.test(words[i])) {
       out.push(`${words[i]} ${next}`);
       i++;
     } else out.push(words[i]);
@@ -55,10 +56,16 @@ function chunk(text: string, cols: number, rows: number) {
   return Array.from({ length: rows }, (_, r) => text.slice(r * cols, (r + 1) * cols));
 }
 
-export function Footer({ lines }: { lines: string[] }) {
+function dateLines(dates: ProgramDates, now: number | null) {
+  const next = contributorDates(dates, now ?? Date.parse(dates.at))[0];
+  return next ? ["NEXT DATE", next.short, fmtDate(next.date).toUpperCase()] : ["SPOOL", "WHOSE MOVE IS IT?", ""];
+}
+
+export function Footer({ dates }: { dates: ProgramDates }) {
   const ref = useRef<HTMLElement>(null);
   const prefs = usePrefs();
-  const initial = useMemo(() => lines.map((l) => l.toUpperCase().slice(0, COLS)), [lines]);
+  const now = useNow();
+  const initial = useMemo(() => dateLines(dates, now), [dates, now]);
   const [typed, setTyped] = useState<string | null>(null);
   useSectionFace(ref, "(^_^)");
 

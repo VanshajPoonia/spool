@@ -283,7 +283,7 @@ export function Gsoc({ data, fetchedAt }: { data: GsocData | null; fetchedAt: st
         <header className={s.seasonHead}>
           <span className={s.phase}>
             <span className={s.phaseLabel}>Now</span>
-            <PrintText value={gsocPhase(data.phase)} length={10} label={`Phase: ${gsocPhase(data.phase).toLowerCase()}`} />
+            <PrintText value={gsocPhase(data.phase)} length={gsocPhase(data.phase).length} label={`Phase: ${gsocPhase(data.phase).toLowerCase()}`} />
           </span>
           <div className={s.seg} role="group" aria-label="Project size">
             {SIZES.map((z) => (

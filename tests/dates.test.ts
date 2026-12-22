@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { inDays, orgDeadlines, programDeadlines, upcoming } from "../src/lib/deadlines";
 import { toIcs } from "../src/lib/ics";
 import type { OrgPlan } from "../src/lib/orgs";
+import { contributorDates, dateLine, ycClosed, ycDeadline, type ProgramDates } from "../src/lib/program-dates";
 import type { Programs } from "../src/lib/programs";
 
 const org = (owner: string, nextDate: string | null, status: OrgPlan["status"] = "active"): OrgPlan => ({ owner, goal: "job", status, next: "Next step", nextDate, notes: "", links: "", addedAt: "" });
@@ -33,6 +34,51 @@ test("only followed program dates, and LFX opens and closes", () => {
   assert.deepEqual(programDeadlines(data, [], now), []);
   const keys = programDeadlines(data, ["lfx:apply", "yc"], now).map((d) => d.key);
   assert.deepEqual(keys, ["lfx:2027-01:apply:start", "lfx:2027-01:apply:end"]);
+});
+
+test("a passed YC deadline stays in its own year", () => {
+  const day = (batch: string, deadline: string, now: Date) => {
+    const d = ycDeadline({ batch, deadline }, now.getTime());
+    return d && [d.getFullYear(), d.getMonth() + 1, d.getDate()];
+  };
+  assert.deepEqual(day("Spring 2027", "February 15", new Date(2027, 1, 18)), [2027, 2, 15]);
+  assert.deepEqual(day("Spring 2027", "February 15", new Date(2026, 11, 22)), [2027, 2, 15]);
+  assert.deepEqual(day("Winter 2027", "November 2", new Date(2026, 11, 22)), [2026, 11, 2]);
+
+  const yc = { batch: "Spring 2027", deadline: "February 15", decisions: "March 20", afterDeadline: false, applyUrl: "" };
+  assert.deepEqual([new Date(2027, 1, 15, 12), new Date(2027, 1, 16, 12)].map((d) => ycClosed(yc, d.getTime())), [false, true]);
+  assert.equal(ycClosed({ ...yc, afterDeadline: true }, null), true);
+});
+
+const season: ProgramDates = {
+  gsoc: [
+    ["org_application_start", "2027-01-18"],
+    ["org_announce_public", "2027-02-18"],
+    ["contributor_proposals_open", "2027-03-15"],
+    ["proposal_deadline", "2027-03-30"],
+    ["project_announce_public", "2027-04-29"],
+  ].map(([name, day]) => ({ name, label: name, date: `${day}T18:00:00Z` })),
+  lfx: [
+    { name: "proposals", label: "Project proposals", start: "2027-01-05", end: "2027-01-26" },
+    { name: "apply", label: "Mentee applications", start: "2027-02-03", end: "2027-02-16" },
+  ],
+  at: "2026-12-22T06:00:00Z",
+};
+
+test("the next date is one a contributor can act on", () => {
+  const next = (day: string) => {
+    const now = Date.parse(`${day}T12:00:00Z`);
+    const x = contributorDates(season, now)[0];
+    return x ? dateLine(x, now) : null;
+  };
+  assert.equal(next("2026-12-28"), "LFX Mentorship applications open Feb 3, in 37 days");
+  assert.equal(next("2027-02-02"), "LFX Mentorship applications open Feb 3, in 1 day");
+  assert.equal(next("2027-02-10"), "LFX Mentorship applications close Feb 16, in 7 days");
+  assert.equal(next("2027-02-17"), "GSoC names its organisations Feb 18, in 2 days");
+  assert.equal(next("2027-03-01"), "GSoC proposals open Mar 15, in 15 days");
+  assert.equal(next("2027-03-20"), "GSoC proposals close Mar 30, in 11 days");
+  assert.equal(next("2027-03-31"), null);
+  assert.equal(dateLine(contributorDates(season, Date.parse(season.at))[0], null), "LFX Mentorship applications open Feb 3");
 });
 
 test("the calendar file escapes, folds and keeps stable IDs", () => {

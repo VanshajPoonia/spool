@@ -6,7 +6,7 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { PrintText } from "@/components/print/PrintText";
 import { fetchOctober, fetchOctoberPublic, parseLogin, type OctoberPr } from "@/lib/github";
 import { orgList } from "@/lib/gsoc";
-import { daysUntil, gsocNext, gsocPhase, gsocStations, hacktoberfest, orgsOutText, parseMonthDay } from "@/lib/program-dates";
+import { daysUntil, gsocNext, gsocPhase, gsocStations, hacktoberfest, orgsOutText, ycClosed, ycDeadline } from "@/lib/program-dates";
 import { CATALOG } from "@/lib/catalog";
 import { matchOrg, tagMatches, words } from "@/lib/interests";
 import type { Programs } from "@/lib/programs";
@@ -84,7 +84,8 @@ export function ProgramsView({ data }: { data: Programs }) {
   const yc = data.yc;
   const hf = now ? hacktoberfest(now) : null;
   const next = g && now ? gsocNext(g, now) : null;
-  const ycDeadline = yc && now ? parseMonthDay(yc.deadline, now, yc.afterDeadline) : null;
+  const ycDay = yc && now ? ycDeadline(yc, now) : null;
+  const closed = !!yc && ycClosed(yc, now);
 
   useEffect(() => {
     if (!now) return;
@@ -165,9 +166,9 @@ export function ProgramsView({ data }: { data: Programs }) {
 
       <div className={s.cds}>
         <Countdown
-          label={yc ? `YC ${yc.batch}` : "Y Combinator"}
-          days={ycDeadline && now ? daysUntil(ycDeadline.toISOString(), now) : null}
-          sub={yc ? `${yc.afterDeadline ? "Late apps after" : "Apply by"} ${yc.deadline} · decisions ${yc.decisions}` : "Apply page unavailable"}
+          label={yc ? `YC ${yc.batch}${closed ? ": applications closed" : ""}` : "Y Combinator"}
+          days={ycDay && now && !closed ? daysUntil(ycDay.toISOString(), now) : null}
+          sub={yc ? `${closed ? "Closed" : "Apply by"} ${yc.deadline} · decisions ${yc.decisions}` : "Apply page unavailable"}
           href={yc?.applyUrl}
         />
         <Countdown

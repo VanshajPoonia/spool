@@ -4,8 +4,7 @@ import Link from "next/link";
 import { Fragment, useRef } from "react";
 import { HoverArrow, StripLink } from "@/components/kit/Kit";
 import type { Variant } from "@/lib/experiment-types";
-import type { YC } from "@/lib/programs";
-import { daysUntil, parseMonthDay } from "@/lib/program-dates";
+import { contributorDates, dateLine, type ProgramDates } from "@/lib/program-dates";
 import { useNow } from "@/lib/time";
 import { UsernameForm } from "@/components/moves/UsernameForm";
 import { useSectionFace } from "./mood";
@@ -14,24 +13,21 @@ import s from "./hero.module.css";
 
 const HEADLINE = "The open source manager that knows whose move it is.";
 
-/* The next date worth knowing, live from Y Combinator's apply page, counted from today. */
-function NextDeadline({ yc }: { yc: YC | null }) {
+/* The next date a contributor can act on, from GSoC and LFX Mentorship, counted from today. */
+function NextDate({ dates }: { dates: ProgramDates }) {
   const now = useNow();
-  if (!yc || yc.afterDeadline) return null;
-  const date = now ? parseMonthDay(yc.deadline, now, false) : null;
-  const days = date && now ? daysUntil(date.toISOString(), now) : null;
+  const next = contributorDates(dates, now ?? Date.parse(dates.at))[0];
+  if (!next) return null;
   return (
     <a href="#programs" className={s.next}>
-      <span className={s.nextLabel}>Next deadline</span>
-      <span className={s.nextText}>
-        YC {yc.batch} closes {days !== null && days >= 0 ? `in ${days} ${days === 1 ? "day" : "days"}` : yc.deadline}
-      </span>
+      <span className={s.nextLabel}>Next date</span>
+      <span className={s.nextText}>{dateLine(next, now)}</span>
       <HoverArrow />
     </a>
   );
 }
 
-export function Hero({ yc, variant }: { yc: YC | null; variant: Variant }) {
+export function Hero({ dates, variant }: { dates: ProgramDates; variant: Variant }) {
   const ref = useRef<HTMLElement>(null);
   useSectionFace(ref, null);
 
@@ -84,7 +80,7 @@ export function Hero({ yc, variant }: { yc: YC | null; variant: Variant }) {
             No token? <Link href="/board/discover">Browse as a guest</Link>: Find, your plan, GSoC and programs work without one.
           </p>
         </div>
-        <NextDeadline yc={yc} />
+        <NextDate dates={dates} />
       </div>
 
       <div className={s.stage}>

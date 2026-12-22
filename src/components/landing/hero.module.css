@@ -126,7 +126,7 @@
   text-decoration-color: var(--ink-3);
 }
 
-/* the live next-deadline link, set where Linear puts its "New" line */
+/* the live next-date link, set where Linear puts its "New" line */
 .next {
   display: inline-flex;
   align-items: center;

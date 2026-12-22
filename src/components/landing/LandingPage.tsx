@@ -17,33 +17,13 @@ import { SmoothScroll } from "@/components/landing/SmoothScroll";
 import { Stalled } from "@/components/landing/Stalled";
 import { StructuredData } from "@/components/landing/StructuredData";
 import { Tour } from "@/components/landing/Tour";
+import { programDates } from "@/lib/program-dates";
 import { discover, getPrograms } from "@/lib/programs";
 import type { Variant } from "@/lib/experiment-types";
 
-const SHORT_MONTH: Record<string, string> = {
-  january: "JAN",
-  february: "FEB",
-  march: "MAR",
-  april: "APR",
-  may: "MAY",
-  june: "JUN",
-  july: "JUL",
-  august: "AUG",
-  september: "SEP",
-  october: "OCT",
-  november: "NOV",
-  december: "DEC",
-};
-
-function footerLines(yc: Awaited<ReturnType<typeof getPrograms>>["yc"]) {
-  if (!yc) return ["SPOOL", "WHOSE MOVE IS IT?", ""];
-  const [month, day] = yc.deadline.split(/\s+/);
-  const short = `${SHORT_MONTH[month?.toLowerCase()] ?? month} ${day ?? ""}`.trim();
-  return ["NEXT DEADLINE", `YC ${yc.batch}`, `${yc.afterDeadline ? "LATE APPS" : "APPLY BY"} ${short}`];
-}
-
 export async function LandingPage({ variant }: { variant: Variant }) {
   const [programs, repos] = await Promise.all([getPrograms(), discover(["cli", "typescript"])]);
+  const dates = programDates(programs);
 
   return (
     <MoodProvider>
@@ -52,7 +32,7 @@ export async function LandingPage({ variant }: { variant: Variant }) {
       <Shine />
       <SiteNav variant={variant} />
       <main>
-        <Hero yc={programs.yc} variant={variant} />
+        <Hero dates={dates} variant={variant} />
         <Principles />
         <Tour />
         <Anatomy />
@@ -71,7 +51,7 @@ export async function LandingPage({ variant }: { variant: Variant }) {
         <Phone />
         <SignOn />
       </main>
-      <Footer lines={footerLines(programs.yc)} />
+      <Footer dates={dates} />
     </MoodProvider>
   );
 }
