@@ -1,8 +1,9 @@
 import type { Deadline } from "./deadlines";
+import { SITE } from "./site";
 
 /*
- * A calendar file of the deadlines you follow, made in the browser. All-day events on your
- * calendar days; re-importing updates the same events, since each keeps a stable UID.
+ * Calendar files made in the browser: the deadlines you follow, as all-day events on your calendar days,
+ * and a weekday reminder. Re-importing updates the same events, since each keeps a stable UID.
  */
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -38,11 +39,41 @@ export function toIcs(list: Deadline[], now = Date.now()) {
   return lines.map(fold).join("\r\n") + "\r\n";
 }
 
-export function downloadIcs(list: Deadline[]) {
-  const url = URL.createObjectURL(new Blob([toIcs(list)], { type: "text/calendar;charset=utf-8" }));
+/* A weekday reminder that opens your three moves. Clock time with no zone, so it stays at that hour where you are. */
+export function movesReminder(login: string, hour = 9, now = new Date()) {
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  while (day.getDay() === 0 || day.getDay() === 6) day.setDate(day.getDate() + 1);
+  const link = `${SITE}/moves#${login}`;
+  const lines = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//Spool//Three moves//EN",
+    "CALSCALE:GREGORIAN",
+    "BEGIN:VEVENT",
+    `UID:moves-${login.toLowerCase()}@spool.vanshajpoonia.com`,
+    `DTSTAMP:${now.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "")}`,
+    `DTSTART:${ymd(day)}T${pad(hour)}0000`,
+    "DURATION:PT10M",
+    "RRULE:FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+    "SUMMARY:Three moves on GitHub",
+    `DESCRIPTION:${esc(link)}`,
+    // A URI, so it takes no escaping and the # stays as it is.
+    `URL:${link}`,
+    "END:VEVENT",
+    "END:VCALENDAR",
+  ];
+  return lines.map(fold).join("\r\n") + "\r\n";
+}
+
+export function saveIcs(text: string, filename: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: "text/calendar;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url;
-  a.download = "spool-deadlines.ics";
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+export function downloadIcs(list: Deadline[]) {
+  saveIcs(toIcs(list), "spool-deadlines.ics");
 }
