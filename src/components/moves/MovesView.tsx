@@ -39,14 +39,17 @@ export function MovesView() {
   const key = `${login}:${attempt}`;
   const mine = load?.key === key ? load : null;
   const heading = useRef<HTMLHeadingElement>(null);
-  const asked = useRef(false);
+  /** the name whose answer they pressed a button for */
+  const asked = useRef<string | null>(null);
+  /** the last load that finished, which a Back and Forward can show again */
+  const done = useRef("");
   const retry = useCallback(() => {
-    asked.current = true;
+    asked.current = login;
     setAgain((a) => ({ login: login ?? "", times: a.login === login ? a.times + 1 : 1 }));
   }, [login]);
   const onAsk = useCallback(
     (name: string) => {
-      asked.current = true;
+      asked.current = name;
       if (name === login) retry();
     },
     [login, retry],
@@ -59,11 +62,12 @@ export function MovesView() {
     const put = (l: Omit<Load, "key">) => alive && setLoad({ key, ...l });
     const saved = publicBoardStore.read().board;
     const previous = saved?.login.toLowerCase() === login.toLowerCase() ? saved : null;
-    const fresh = previous && !previous.limited && !previous.failed && !previous.missing.length && attempt === 0 && Date.now() - Date.parse(previous.at) < FRESH;
+    const fresh = previous && !previous.limited && !previous.failed && !previous.missing.length && (attempt === 0 || done.current === key) && Date.now() - Date.parse(previous.at) < FRESH;
     (fresh ? Promise.resolve(previous) : fetchPublicBoard(previous?.login ?? login, { staleDays, previous, signal: leave.signal, onProgress: (read, of) => put({ step: [read, of] }) }))
       .then((board) => {
         if (!alive) return;
         publicBoardStore.write({ board });
+        done.current = key;
         put({ board });
       })
       .catch((e) => put({ error: e instanceof Error ? e.message : "Couldn't read GitHub just now.", unknown: e instanceof GitHubError && e.status === 422 }));
@@ -81,10 +85,12 @@ export function MovesView() {
 
   // The button they pressed is gone by now, so take them to the answer.
   useEffect(() => {
-    if (!answered || !asked.current) return;
-    asked.current = false;
-    heading.current?.focus();
-  }, [answered, key]);
+    if (asked.current !== login) asked.current = null;
+    else if (login && answered) {
+      asked.current = null;
+      heading.current?.focus();
+    }
+  }, [answered, key, login]);
   const face = mine?.error ? FACES.sad : !login ? FACES.watch : !out ? FACES.focus : n ? FACES.wink : FACES.glad;
 
   return (

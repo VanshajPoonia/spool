@@ -116,7 +116,6 @@ async function searchPrs(q: string) {
   return (await res.json()) as { total_count: number; incomplete_results: boolean; items: RestPr[] };
 }
 
-/* A long thread's newest events sit on its last page. If pages were skipped and no person is on it, who spoke last is unknown. */
 const GONE = [404, 410, 451];
 async function getEvents(path: string): Promise<{ events: RestThreadEvent[]; last: number } | null> {
   const res = await guestGet(path);
@@ -125,6 +124,7 @@ async function getEvents(path: string): Promise<{ events: RestThreadEvent[]; las
   return { events: (await res.json()) as RestThreadEvent[], last: lastPage(res.headers.get("link")) };
 }
 
+/* A long thread's newest events sit on its last page. If pages were skipped and no person is on it, who spoke last is unknown. */
 async function readThread(repo: string, number: number): Promise<RestThreadEvent[] | null> {
   const path = `/repos/${repo}/issues/${number}/timeline?per_page=100`;
   const first = await getEvents(path);
