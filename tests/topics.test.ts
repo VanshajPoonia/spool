@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readSettings } from "../src/lib/store";
-import { FIRST_LANGUAGES, isLanguage, LANDING_TOPICS, LANGUAGES, pickKnown, SERVER_TOPICS, SUGGESTED_TOPICS, topicQualifier } from "../src/lib/topics";
+import { askedLanguages, FIRST_LANGUAGES, isLanguage, LANDING_TOPICS, LANGUAGES, pickKnown, SERVER_TOPICS, SUGGESTED_TOPICS, topicQualifier } from "../src/lib/topics";
 
 test("languages are searched by language and the rest by topic", () => {
   assert.equal(topicQualifier("C++"), "language:c++");
@@ -34,4 +34,9 @@ test("c++ survives the trip through a URL", () => {
 
 test("the list stays short", () => {
   assert.ok(SERVER_TOPICS.size <= 40);
+});
+
+test("issues are searched in the newest three languages, and in two common ones before a pick", () => {
+  assert.deepEqual(askedLanguages(["rust", "go", "cli", "java", "python"]), ["go", "java", "python"]);
+  assert.deepEqual([askedLanguages([]), askedLanguages(["cli"])], [["javascript", "python"], ["javascript", "python"]]);
 });

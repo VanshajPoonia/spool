@@ -11,3 +11,10 @@ export async function getJson<T>(url: string, signal?: AbortSignal): Promise<T> 
   if (!res.ok) throw new Error(NOT_NOW);
   return (await res.json().catch(orAbort(NOT_NOW))) as T;
 }
+
+/* A list from GitHub's search. `live` is false when GitHub refused, and an empty list would then be a lie. */
+export async function getLive<T extends { live: boolean }>(url: string, signal?: AbortSignal): Promise<T> {
+  const list = await getJson<T>(url, signal);
+  if (!list.live) throw new Error(NO_SEARCH);
+  return list;
+}

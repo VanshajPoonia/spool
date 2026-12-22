@@ -13,6 +13,12 @@ export const SERVER_TOPICS: ReadonlySet<string> = new Set([...LANGUAGE_LIST, ...
 
 export const isLanguage = (t: string) => LANGUAGES.has(t.toLowerCase());
 
+/** The languages good first issues are searched in. The newest three picks, so the last one always counts. */
+export function askedLanguages(interests: string[]) {
+  const known = interests.filter(isLanguage);
+  return (known.length ? known.slice(-3) : ["javascript", "python"]).sort();
+}
+
 export function topicQualifier(topic: string) {
   const t = topic.toLowerCase().trim();
   return isLanguage(t) ? `language:${t}` : `topic:${t}`;

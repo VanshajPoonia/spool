@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { getJson } from "../src/lib/http";
+import { getJson, getLive } from "../src/lib/http";
 
 const real = globalThis.fetch;
 afterEach(() => {
@@ -36,4 +36,11 @@ test("a visitor who moved on is an abort and not a failure", async () => {
   const asked = getJson("/api/discover", ctrl.signal);
   ctrl.abort();
   await assert.rejects(asked, { name: "AbortError" });
+});
+
+test("a search GitHub refused is a failure and never an empty list", async () => {
+  answer(() => Response.json({ issues: [], live: false }));
+  await assert.rejects(getLive("/api/first-issues"), { message: "GitHub isn't answering searches right now. Try again in a minute." });
+  answer(() => Response.json({ issues: [], live: true }));
+  assert.deepEqual(await getLive("/api/first-issues"), { issues: [], live: true });
 });

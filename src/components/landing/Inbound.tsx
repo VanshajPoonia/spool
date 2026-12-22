@@ -7,7 +7,7 @@ import { PrintText } from "@/components/print/PrintText";
 import { assignCodes } from "@/lib/carriers";
 import { FACES } from "@/lib/faces";
 import { compactStars } from "@/lib/format";
-import { getJson, NO_SEARCH } from "@/lib/http";
+import { getLive, NO_SEARCH } from "@/lib/http";
 import type { Discovery } from "@/lib/programs";
 import { fmtDate } from "@/lib/time";
 import { LANDING_TOPICS } from "@/lib/topics";
@@ -33,8 +33,8 @@ export function Inbound({ initial }: { initial: Discovery }) {
   useEffect(() => {
     if (res.key === topicsKey) return;
     const ctrl = new AbortController();
-    getJson<Discovery>(`/api/discover?topics=${encodeURIComponent(topicsKey)}`, ctrl.signal)
-      .then((d) => setRes({ key: topicsKey, data: d, error: d.live ? null : NO_SEARCH }))
+    getLive<Discovery>(`/api/discover?topics=${encodeURIComponent(topicsKey)}`, ctrl.signal)
+      .then((d) => setRes({ key: topicsKey, data: d, error: null }))
       .catch((e) => {
         if (e.name !== "AbortError") setRes((prev) => ({ key: topicsKey, data: { ...prev.data, repos: [], live: false }, error: e.message }));
       });

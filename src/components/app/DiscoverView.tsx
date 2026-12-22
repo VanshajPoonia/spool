@@ -6,13 +6,13 @@ import { ArrowUpRight, Eye, MessageSquare, ShieldCheck, Star } from "lucide-reac
 import { PrintText } from "@/components/print/PrintText";
 import { Callsign } from "@/components/kit/Kit";
 import { compactStars } from "@/lib/format";
-import { getJson, NO_SEARCH } from "@/lib/http";
+import { getLive } from "@/lib/http";
 import { assignCodes } from "@/lib/carriers";
 import { fetchDiscovery, fetchFirstIssues, fetchTopicPublic, type FoundRepoGql } from "@/lib/github";
 import type { Discovery, FirstIssues } from "@/lib/programs";
 import { sampleFirstIssues, sampleWatched } from "@/lib/sample-board";
 import { readMeta, readSettings, toggleShortlist, unwatchIssue, useAuth, useMeta, watchIssue } from "@/lib/store";
-import { isLanguage, SERVER_TOPICS } from "@/lib/topics";
+import { askedLanguages, isLanguage, SERVER_TOPICS } from "@/lib/topics";
 import { watchKey } from "@/lib/watch";
 import { fmtDate } from "@/lib/time";
 import { useBoard } from "./BoardProvider";
@@ -67,9 +67,8 @@ export function DiscoverView() {
   const asking = !!arrival?.asking && mode !== "sample";
   const watchLast = mode === "guest" && !!arrival && !arrival.watching;
 
-  // The newest picks, because each search has room for a few and the last one picked has to count.
   const known = interests.filter(isLanguage);
-  const langs = (known.length ? known.slice(-3) : ["javascript", "python"]).sort().join(",");
+  const langs = askedLanguages(interests).join(",");
 
   const found = useList(ready, interests.length ? `${interests.join(",")}|${who}` : null, async (signal): Promise<{ repos: Repo[]; error: string | null }> => {
     if (own) return { repos: (await fetchDiscovery(own, interests.slice(-6), signal)).map(fromGql), error: null };
@@ -77,7 +76,7 @@ export function DiscoverView() {
     const asked = interests.slice(-4);
     const served = asked.filter((t) => SERVER_TOPICS.has(t));
     const [[d], extra] = await Promise.all([
-      Promise.allSettled([served.length ? getJson<Discovery>(`/api/discover?topics=${encodeURIComponent(served.join(","))}`, signal) : null]),
+      Promise.allSettled([served.length ? getLive<Discovery>(`/api/discover?topics=${encodeURIComponent(served.join(","))}`, signal) : null]),
       Promise.allSettled(asked.filter((t) => !SERVER_TOPICS.has(t)).map((t) => fetchTopicPublic(t, signal))),
     ]);
     const answer = d.status === "fulfilled" ? d.value : null;
@@ -88,16 +87,14 @@ export function DiscoverView() {
         .sort((a, b) => b.stars - a.stars)
         .slice(0, 10)
         .map((r) => ({ ...r, matched: interests.filter((i) => r.topics.includes(i) || r.language?.toLowerCase() === i) })),
-      error: answer?.live === false ? NO_SEARCH : refused ? (refused.reason as Error).message : null,
+      error: refused ? (refused.reason as Error).message : null,
     };
   });
 
   // Apart from the repos, because checking every issue takes about ten seconds.
   const checked = useList(ready, mode === "sample" ? null : `${langs}|${who}`, async (signal): Promise<FirstIssues> => {
     if (own) return { ...(await fetchFirstIssues(own, langs.split(","), signal)), live: true };
-    const d = await getJson<FirstIssues>(`/api/first-issues?langs=${encodeURIComponent(langs)}`, signal);
-    if (!d.live) throw new Error(NO_SEARCH);
-    return d;
+    return getLive<FirstIssues>(`/api/first-issues?langs=${encodeURIComponent(langs)}`, signal);
   });
 
   const repos = found.loading ? null : (found.data?.repos ?? NONE);
