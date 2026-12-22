@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { feedPosts, parseLfxTimeline, unescapeHtml } from "../src/lib/feeds";
+import { CATALOG } from "../src/lib/catalog";
+import { feedPosts, newsFrom, parseLfxTimeline, pickNews, unescapeHtml } from "../src/lib/feeds";
 import { pickFirstIssues } from "../src/lib/first-issues";
 import type { FirstIssue } from "../src/lib/github";
 import { ASKS } from "../src/lib/watch";
@@ -32,4 +33,20 @@ test("good first issues: no repeats, 30+ stars, two per repo", () => {
   const issue = (id: string, repo: string, stars: number): FirstIssue => ({ id, number: 1, title: id, url: id, createdAt: "", comments: { totalCount: 0 }, repository: { nameWithOwner: repo, stargazerCount: stars, primaryLanguage: null } });
   const out = pickFirstIssues([[issue("a", "big/repo", 900), issue("b", "big/repo", 900), issue("c", "big/repo", 900), issue("d", "tiny/repo", 5)], [issue("a", "big/repo", 900), issue("e", "mid/repo", 100)]]);
   assert.deepEqual(out.map((i) => i.id), ["a", "b", "e"]);
+});
+
+test("programs that ended are off the list", () => {
+  const ids = CATALOG.map((c) => c.id);
+  assert.deepEqual(ids.filter((id) => ["season-of-docs", "swoc"].includes(id)), []);
+  assert.ok(ids.includes("hacktoberfest"));
+});
+
+test("one busy blog can't fill the news, and the line names only who posted", () => {
+  const post = (source: string, day: number) => ({ source, title: `${source} ${day}`, url: `${source}/${day}`, published: `2026-08-${String(day).padStart(2, "0")}T00:00:00.000Z` });
+  const news = pickNews([[post("Google Open Source", 3)], [], [1, 2, 3, 4, 5, 6].map((d) => post("Summer of Bitcoin", d + 10))]);
+  assert.deepEqual(news.map((n) => n.title), ["Summer of Bitcoin 16", "Summer of Bitcoin 15", "Summer of Bitcoin 14", "Summer of Bitcoin 13", "Google Open Source 3"]);
+  assert.equal(newsFrom(news), "Posts from the last six months by Summer of Bitcoin and Google Open Source.");
+  assert.equal(newsFrom([post("CNCF", 1)]), "Posts from the last six months by CNCF.");
+  assert.equal(newsFrom([post("A", 1), post("B", 1), post("C", 1)]), "Posts from the last six months by A, B and C.");
+  assert.equal(newsFrom([]), "");
 });

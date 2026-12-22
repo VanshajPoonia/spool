@@ -5,6 +5,7 @@ import { ArrowUpRight } from "lucide-react";
 import { Bay, Strip, type StripState } from "@/components/kit/Strip";
 import { PrintText } from "@/components/print/PrintText";
 import { FACES } from "@/lib/faces";
+import { newsFrom } from "@/lib/feeds";
 import type { Programs as ProgramsData } from "@/lib/programs";
 import { fmtDate, useNow } from "@/lib/time";
 import { contributorDates, daysUntil, gsocNext, gsocPhase, type ProgramDates, ycClosed, ycDeadline } from "@/lib/program-dates";
@@ -55,9 +56,10 @@ export function Programs({ data, dates }: { data: ProgramsData; dates: ProgramDa
   const closed = !!yc && ycClosed(yc, now);
   const lfx = contributorDates(dates, now ?? Date.parse(dates.at)).find((x) => x.program === "LFX Mentorship");
   const [feed, setFeed] = useState<"programs" | "launches">("programs");
+  const news = data.news.slice(0, 3);
   const items =
     feed === "programs"
-      ? data.news.slice(0, 3).map((n) => ({ url: n.url, title: n.title, sub: n.source, published: n.published }))
+      ? news.map((n) => ({ url: n.url, title: n.title, sub: n.source, published: n.published }))
       : [...data.launches]
           .sort((a, b) => b.published.localeCompare(a.published))
           .slice(0, 3)
@@ -161,7 +163,7 @@ export function Programs({ data, dates }: { data: ProgramsData; dates: ProgramDa
           <div className={s.news}>
             <p className={s.newsNote}>
               {feed === "programs" ? (
-                "From Google's Open Source blog, Outreachy, CNCF mentorship and Summer of Bitcoin."
+                newsFrom(news)
               ) : (
                 <>
                   What just launched on{" "}

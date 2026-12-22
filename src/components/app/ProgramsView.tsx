@@ -8,6 +8,7 @@ import { fetchOctober, fetchOctoberPublic, parseLogin, type OctoberPr } from "@/
 import { orgList } from "@/lib/gsoc";
 import { contributorDates, daysUntil, gsocNext, gsocPhase, gsocStations, orgsOutText, programDates, ycClosed, ycDeadline } from "@/lib/program-dates";
 import { CATALOG } from "@/lib/catalog";
+import { newsFrom } from "@/lib/feeds";
 import { matchOrg, tagMatches, words } from "@/lib/interests";
 import type { Programs } from "@/lib/programs";
 import { updateSettings, useAuth, useSettings } from "@/lib/store";
@@ -447,7 +448,7 @@ export function ProgramsView({ data }: { data: Programs }) {
               <h2>News</h2>
               <p>
                 {feed === "programs"
-                  ? "GSoC and Season of Docs posts from Google's Open Source blog, plus Outreachy, CNCF mentorship and Summer of Bitcoin, from the last six months."
+                  ? newsFrom(data.news)
                   : onlyRelevant
                     ? "Product Hunt launches for developers and your interests."
                     : "Everything in Product Hunt's feed."}

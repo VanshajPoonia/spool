@@ -64,3 +64,20 @@ export function feedPosts(xml: string): Omit<NewsPost, "source">[] {
       return title && url && !Number.isNaN(t) ? [{ title, url, published: new Date(t).toISOString() }] : [];
     });
 }
+
+const newestFirst = (a: NewsPost, b: NewsPost) => b.published.localeCompare(a.published);
+
+/** The 12 newest posts, four a source at most so one busy blog can't fill the list. */
+export function pickNews(lists: NewsPost[][]): NewsPost[] {
+  return lists
+    .flatMap((l) => [...l].sort(newestFirst).slice(0, 4))
+    .sort(newestFirst)
+    .slice(0, 12);
+}
+
+/** Who wrote the posts on screen, so a blog that has gone quiet isn't named. */
+export function newsFrom(posts: NewsPost[]) {
+  const names = [...new Set(posts.map((p) => p.source))];
+  const last = names.pop();
+  return last ? `Posts from the last six months by ${names.length ? `${names.join(", ")} and ${last}` : last}.` : "";
+}

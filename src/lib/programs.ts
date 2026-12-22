@@ -1,6 +1,6 @@
 import "server-only";
 import { cacheLife } from "next/cache";
-import { feedPosts, parseLfxTimeline, unescapeHtml, type LfxMilestone, type NewsPost } from "./feeds";
+import { feedPosts, parseLfxTimeline, pickNews, unescapeHtml, type LfxMilestone, type NewsPost } from "./feeds";
 import type { FirstIssue } from "./github";
 import { pickFirstIssues } from "./first-issues";
 import { newestList } from "./gsoc";
@@ -380,7 +380,7 @@ export async function getLfxTerms(): Promise<LfxTerm[]> {
 /* ---------- program news: the blogs the owner's tracker follows, read the same way ---------- */
 
 const NEWS_FEEDS: { source: string; url: string; only?: RegExp }[] = [
-  { source: "Google Open Source", url: "https://opensource.googleblog.com/feeds/posts/default", only: /summer of code|gsoc|season of docs/i },
+  { source: "Google Open Source", url: "https://opensource.googleblog.com/feeds/posts/default", only: /summer of code|gsoc/i },
   { source: "Outreachy", url: "https://www.outreachy.org/blog/feed/" },
   { source: "CNCF", url: "https://www.cncf.io/feed/", only: /mentorship|lfx|mentee/i },
   { source: "Summer of Bitcoin", url: "https://blog.summerofbitcoin.org/feed.xml" },
@@ -403,10 +403,7 @@ export async function getProgramNews(): Promise<NewsPost[]> {
       }
     }),
   );
-  return lists
-    .flat()
-    .sort((a, b) => b.published.localeCompare(a.published))
-    .slice(0, 12);
+  return pickNews(lists);
 }
 
 /* ---------- repo discovery (unauthenticated search, cached per topic) ---------- */

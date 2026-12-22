@@ -1,5 +1,5 @@
 /*
- * Programs beyond GSoC, YC and Hacktoberfest, each with its own site. Descriptions only: dates show
+ * Programs beyond GSoC and YC, each with its own site. Descriptions only: dates show
  * where a program publishes them in a form Spool can read (LFX today), and everything else says
  * "check the site" instead of guessing.
  */
@@ -46,13 +46,6 @@ export const CATALOG: CatalogProgram[] = [
     url: "https://summerofbitcoin.org/how-it-works",
   },
   {
-    id: "season-of-docs",
-    name: "Google Season of Docs",
-    what: "Google funds open source orgs to hire technical writers for documentation projects.",
-    pay: "Paid",
-    url: "https://developers.google.com/season-of-docs",
-  },
-  {
     id: "c4gt",
     name: "C4GT Dedicated Mentoring Program",
     what: "Mentored, paid work on Indian digital public goods in health, education and governance.",
@@ -74,10 +67,10 @@ export const CATALOG: CatalogProgram[] = [
     url: "https://kwoc.kossiitkgp.org/",
   },
   {
-    id: "swoc",
-    name: "Social Winter of Code",
-    what: "A student program in India; check whether a winter edition is running this year.",
+    id: "hacktoberfest",
+    name: "Hacktoberfest",
+    what: "A month of events every October, online and in person. In 2026 it stopped counting pull requests and moved to building with open source AI.",
     pay: "Unpaid",
-    url: "https://socialwinterofcode.devfolio.co/",
+    url: "https://hacktoberfest.com",
   },
 ];
