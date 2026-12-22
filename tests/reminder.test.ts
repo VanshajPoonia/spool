@@ -22,6 +22,7 @@ test("the file holds the link and an ID that stays the same when saved again", (
   const ics = movesReminder("Sample-Dev", 9, local(22));
   assert.equal(line(ics, "URL"), "URL:https://spool.vanshajpoonia.com/moves#Sample-Dev");
   assert.equal(line(ics, "DESCRIPTION"), "DESCRIPTION:https://spool.vanshajpoonia.com/moves#Sample-Dev");
+  assert.match(line(ics, "DTSTAMP")!, /^DTSTAMP:\d{8}T\d{6}Z$/);
   assert.equal(line(ics, "UID"), "UID:moves-sample-dev@spool.vanshajpoonia.com");
   assert.equal(line(movesReminder("sample-dev", 9, local(29)), "UID"), line(ics, "UID"));
 });

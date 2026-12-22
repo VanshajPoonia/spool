@@ -260,7 +260,7 @@ function Result({ board, earlier, out, now, retry, headline, heading }: ResultPr
         {ago(board.at, now) === "now" ? "just now" : `${ago(board.at, now)} ago`}.{" "}
         {board.total === 0
           ? "Bookmark this page to come back to it."
-          : "The reminder is a calendar file that repeats on weekdays at 9:00. Open or import it to add it."}
+          : "The reminder is a calendar file that repeats on weekdays at 9:00. For Google Calendar, import it on a computer. Or bookmark this page."}
       </p>
     </section>
   );

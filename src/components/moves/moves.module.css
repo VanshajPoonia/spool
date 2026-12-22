@@ -187,7 +187,7 @@
   }
 
   .say {
-    font-size: 34px;
+    font-size: clamp(28px, 3.4vw, 34px);
   }
 }
 
