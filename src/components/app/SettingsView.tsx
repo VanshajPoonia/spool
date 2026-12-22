@@ -359,6 +359,12 @@ export function SettingsView() {
               </button>
             </div>
           )}
+          {auth && (
+            <p className={s.msg}>
+              Disconnect removes the token and the saved board. Everything else stays in this browser, such as your interests, org dates, notes and
+              plan. &ldquo;Erase all local data&rdquo; removes that too.
+            </p>
+          )}
         </section>
 
         <section className={p.panel}>
