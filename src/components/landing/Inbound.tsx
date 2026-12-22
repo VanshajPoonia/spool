@@ -7,6 +7,7 @@ import { PrintText } from "@/components/print/PrintText";
 import { assignCodes } from "@/lib/carriers";
 import { FACES } from "@/lib/faces";
 import { compactStars } from "@/lib/format";
+import { getJson, NO_SEARCH } from "@/lib/http";
 import type { Discovery } from "@/lib/programs";
 import { fmtDate } from "@/lib/time";
 import { LANDING_TOPICS } from "@/lib/topics";
@@ -26,19 +27,16 @@ export function Inbound({ initial }: { initial: Discovery }) {
   const [res, setRes] = useState<{ key: string; data: Discovery; error: string | null }>({
     key: [...initial.topics].sort().join(","),
     data: initial,
-    error: initial.live ? null : "GitHub search didn't answer this server just now. Pick a topic to retry.",
+    error: initial.live ? null : NO_SEARCH,
   });
 
   useEffect(() => {
     if (res.key === topicsKey) return;
     const ctrl = new AbortController();
-    fetch(`/api/discover?topics=${encodeURIComponent(topicsKey)}`, { signal: ctrl.signal })
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
-      .then((d: Discovery) =>
-        setRes({ key: topicsKey, data: d, error: d.live ? null : "GitHub search is rate-limiting this server right now. Showing nothing rather than guessing." }),
-      )
+    getJson<Discovery>(`/api/discover?topics=${encodeURIComponent(topicsKey)}`, ctrl.signal)
+      .then((d) => setRes({ key: topicsKey, data: d, error: d.live ? null : NO_SEARCH }))
       .catch((e) => {
-        if (e.name !== "AbortError") setRes((prev) => ({ ...prev, key: topicsKey, error: "Couldn't reach GitHub search. Try another topic in a moment." }));
+        if (e.name !== "AbortError") setRes((prev) => ({ key: topicsKey, data: { ...prev.data, repos: [], live: false }, error: e.message }));
       });
     return () => ctrl.abort();
   }, [topicsKey, res.key]);
@@ -98,12 +96,19 @@ export function Inbound({ initial }: { initial: Discovery }) {
             {loading ? (
               <span className="shimmer">Searching GitHub…</span>
             ) : (
-              `${Math.min(SHOWN, data.repos.length)} repos under 3,000 stars in ${data.topics.join(", ")}, most starred first`
+              !error && `${Math.min(SHOWN, data.repos.length)} repos under 3,000 stars in ${data.topics.join(", ")}, most starred first`
             )}
           </p>
-          <LiveTag>Live from GitHub search</LiveTag>
+          {!loading && !error && data.live && <LiveTag>Live from GitHub search</LiveTag>}
         </div>
-        {error && <p className={s.error}>{error}</p>}
+        {error && (
+          <div className={s.error} role="alert">
+            <p>{error}</p>
+            <button type="button" onClick={() => setRes((prev) => ({ ...prev, key: "" }))}>
+              Try again
+            </button>
+          </div>
+        )}
 
         {/* keyed by the search so a new result set deals in fresh */}
         <ol className={s.grid} key={res.key} data-loading={loading || undefined}>
@@ -138,7 +143,7 @@ export function Inbound({ initial }: { initial: Discovery }) {
               </li>
             );
           })}
-          {!data.repos.length && !loading && <li className={s.empty}>No repos matched. Try a broader topic.</li>}
+          {!data.repos.length && !loading && !error && <li className={s.empty}>No repos matched. Try a broader topic.</li>}
         </ol>
       </div>
     </section>

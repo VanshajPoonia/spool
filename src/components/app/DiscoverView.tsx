@@ -6,6 +6,7 @@ import { ArrowUpRight, Eye, MessageSquare, ShieldCheck, Star } from "lucide-reac
 import { PrintText } from "@/components/print/PrintText";
 import { Callsign } from "@/components/kit/Kit";
 import { compactStars } from "@/lib/format";
+import { getJson, NO_SEARCH } from "@/lib/http";
 import { assignCodes } from "@/lib/carriers";
 import { fetchDiscovery, fetchFirstIssues, fetchTopicPublic, type FoundRepoGql } from "@/lib/github";
 import type { Discovery, FirstIssues } from "@/lib/programs";
@@ -37,7 +38,18 @@ function fromGql(r: FoundRepoGql & { matched: string[] }): Repo {
 }
 
 const NONE: Repo[] = [];
-const LIMITED = "GitHub search is rate-limiting right now; try again in a minute.";
+
+/* A list that didn't come. The button stays while it tries again, and can't be pressed twice. */
+function Failed({ words, list }: { words: string | null; list: { retrying: boolean; retry: () => void } }) {
+  return (
+    <div className={s.failed}>
+      {words && <p role="alert">{words}</p>}
+      <button type="button" className={p.btn} onClick={list.retry} disabled={list.retrying}>
+        Try again
+      </button>
+    </div>
+  );
+}
 
 export function DiscoverView() {
   const { mode, ready } = useBoard();
@@ -64,31 +76,34 @@ export function DiscoverView() {
     // Topics Spool's server knows go through it, cached for an hour. Any other goes straight to GitHub on this browser's own allowance.
     const asked = interests.slice(-4);
     const served = asked.filter((t) => SERVER_TOPICS.has(t));
-    const [d, extra] = await Promise.all([
-      served.length ? fetch(`/api/discover?topics=${encodeURIComponent(served.join(","))}`, { signal }).then((r) => r.json() as Promise<Discovery>) : null,
+    const [[d], extra] = await Promise.all([
+      Promise.allSettled([served.length ? getJson<Discovery>(`/api/discover?topics=${encodeURIComponent(served.join(","))}`, signal) : null]),
       Promise.allSettled(asked.filter((t) => !SERVER_TOPICS.has(t)).map((t) => fetchTopicPublic(t, signal))),
     ]);
-    const all = [...(d?.repos ?? []), ...extra.flatMap((r) => (r.status === "fulfilled" ? r.value : []))];
-    const refused = extra.find((r) => r.status === "rejected");
+    const answer = d.status === "fulfilled" ? d.value : null;
+    const all = [...(answer?.repos ?? []), ...extra.flatMap((r) => (r.status === "fulfilled" ? r.value : []))];
+    const refused = [d, ...extra].find((r) => r.status === "rejected");
     return {
       repos: [...new Map(all.map((r) => [r.full, r])).values()]
         .sort((a, b) => b.stars - a.stars)
         .slice(0, 10)
         .map((r) => ({ ...r, matched: interests.filter((i) => r.topics.includes(i) || r.language?.toLowerCase() === i) })),
-      error: d?.live === false ? LIMITED : refused ? (refused.reason as Error).message : null,
+      error: answer?.live === false ? NO_SEARCH : refused ? (refused.reason as Error).message : null,
     };
   });
 
   // Apart from the repos, because checking every issue takes about ten seconds.
   const checked = useList(ready, mode === "sample" ? null : `${langs}|${who}`, async (signal): Promise<FirstIssues> => {
     if (own) return { ...(await fetchFirstIssues(own, langs.split(","), signal)), live: true };
-    return (await fetch(`/api/first-issues?langs=${encodeURIComponent(langs)}`, { signal })).json();
+    const d = await getJson<FirstIssues>(`/api/first-issues?langs=${encodeURIComponent(langs)}`, signal);
+    if (!d.live) throw new Error(NO_SEARCH);
+    return d;
   });
 
   const repos = found.loading ? null : (found.data?.repos ?? NONE);
   const issues = useMemo(() => (mode === "sample" ? sampleFirstIssues() : checked.loading ? null : (checked.data?.issues ?? [])), [mode, checked.loading, checked.data]);
   const issuesAt = issues?.length && checked.data ? new Date(checked.data.fetchedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : null;
-  const error = found.error ?? found.data?.error ?? checked.error ?? (checked.data?.live === false ? LIMITED : null);
+  const reposError = found.error ?? found.data?.error ?? null;
 
   const shortlist = useMemo(() => Object.values(meta.shortlist).sort((a, b) => b.addedAt.localeCompare(a.addedAt)), [meta.shortlist]);
   const codes = useMemo(
@@ -126,8 +141,6 @@ export function DiscoverView() {
         <div className={s.interests}>{asking ? <FirstLanguages labelledBy="interests-title" /> : <Interests />}</div>
       </section>
 
-      {error && <p className={p.error}>{error}</p>}
-
       <div className={p.grid2}>
         <section className={p.panel} aria-busy={checked.loading}>
           <div className={p.panelHead}>
@@ -143,14 +156,15 @@ export function DiscoverView() {
                 </p>
               )}
             </div>
-            {mode === "sample" ? <span className={p.tag}>Sample data</span> : <span className={`${p.tag} ${p.tagLive}`}>Live from GitHub</span>}
+            {mode === "sample" ? <span className={p.tag}>Sample data</span> : checked.data && <span className={`${p.tag} ${p.tagLive}`}>Live from GitHub</span>}
           </div>
+          {(checked.error || checked.retrying) && <Failed words={checked.error} list={checked} />}
           {!issues ? (
             <div className={p.loading}>
               <span className="shimmer">Checking issues on GitHub. This takes about 10 seconds.</span>
             </div>
           ) : issues.length === 0 ? (
-            !error && <p className={p.empty}>No good first issue in your languages passed the check just now. Try another language.</p>
+            !checked.error && <p className={p.empty}>No good first issue in your languages passed the check just now. Try another language.</p>
           ) : (
             <ul className={p.list}>
               {issues.map((i) => (
@@ -197,14 +211,15 @@ export function DiscoverView() {
               <h2>Young repos</h2>
               <p>Made in the last 150 days, under 3,000 stars, most starred first</p>
             </div>
-            <span className={`${p.tag} ${p.tagLive}`}>Live from GitHub</span>
+            {found.data && !reposError && <span className={`${p.tag} ${p.tagLive}`}>Live from GitHub</span>}
           </div>
+          {(reposError || found.retrying) && <Failed words={reposError} list={found} />}
           {!repos ? (
             <div className={p.loading}>
               <span className="shimmer">Searching GitHub…</span>
             </div>
           ) : repos.length === 0 ? (
-            <p className={p.empty}>{interests.length ? "No young repos matched. Try a broader topic." : "Pick a language or topic to see young repos."}</p>
+            !reposError && <p className={p.empty}>{interests.length ? "No young repos matched. Try a broader topic." : "Pick a language or topic to see young repos."}</p>
           ) : (
             <ul className={p.list}>
               {repos.map((r) => {
