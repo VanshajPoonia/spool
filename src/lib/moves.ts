@@ -78,6 +78,6 @@ export function sinceLine(earlier: PublicBoard | null, board: PublicBoard, moves
   const open = new Set(board.prs.map((p) => p.node.id));
   const gone = whole(earlier) && whole(board) ? earlier.prs.filter((p) => !open.has(p.node.id)).length : 0;
   const replies = moves.filter((m) => m.kind === "answer" && m.quiet !== null && Date.parse(m.lastAt) > Date.parse(earlier.at)).length;
-  const news = [gone && `${gone} no longer on your open list`, replies && `${replies} ${replies === 1 ? "PR" : "PRs"} with a new reply`].filter(Boolean);
+  const news = [gone && `${gone} ${gone === 1 ? "PR" : "PRs"} no longer on your open list`, replies && `${replies} ${replies === 1 ? "PR" : "PRs"} with a new reply`].filter(Boolean);
   return news.length ? `Since ${dayName(earlier.at, now)}: ${news.join(", ")}.` : null;
 }

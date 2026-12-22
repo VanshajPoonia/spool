@@ -74,8 +74,8 @@ const since = (earlier: PublicBoard | null, now: PublicBoard, at = local(23)) =>
 test("since an earlier day: what left the open list and who has replied", () => {
   const tuesday = board(local(22), [quiet(1), quiet(2), quiet(3), quiet(4)]);
   const today = board(local(23), [replied(2, local(22, 15)), replied(3, local(22, 16)), replied(4, local(21))]);
-  assert.equal(since(tuesday, today), "Since Tuesday: 1 no longer on your open list, 2 PRs with a new reply.");
-  assert.equal(since(tuesday, board(local(23), [quiet(1), quiet(2)])), "Since Tuesday: 2 no longer on your open list.");
+  assert.equal(since(tuesday, today), "Since Tuesday: 1 PR no longer on your open list, 2 PRs with a new reply.");
+  assert.equal(since(tuesday, board(local(23), [quiet(1), quiet(2)])), "Since Tuesday: 2 PRs no longer on your open list.");
   assert.equal(since(tuesday, board(local(23), [quiet(1), quiet(2), quiet(3), replied(4, local(22, 15))])), "Since Tuesday: 1 PR with a new reply.");
   assert.equal(since(tuesday, board(local(23), tuesday.prs)), null, "nothing to report");
   assert.equal(since(null, today), null);
@@ -97,7 +97,7 @@ test("a PR missing from a list GitHub didn't give in full isn't reported", () =>
   assert.equal(since({ ...full, total: 130 }, board(local(23), short)), null);
   assert.equal(since({ ...full, missing: ["some open PRs"] }, board(local(23), short)), null);
   assert.equal(since(full, board(local(23), [replied(1, local(22, 15))], { total: 130 })), "Since Tuesday: 1 PR with a new reply.", "a reply read today is still a reply");
-  assert.match(since(full, board(local(23), short, { missing: ["approvals"] }))!, /1 no longer/);
+  assert.match(since(full, board(local(23), short, { missing: ["approvals"] }))!, /1 PR no longer/);
 });
 
 test("a thread Spool didn't read is never a new reply", () => {
@@ -105,4 +105,17 @@ test("a thread Spool didn't read is never a new reply", () => {
   unread.reviewDecision = "CHANGES_REQUESTED";
   unread.updatedAt = local(22, 15).toISOString();
   assert.equal(since(board(local(22), [quiet(1)]), board(local(23), [{ node: unread, read: false }])), null);
+});
+
+test("every new reply counts, not only the three on screen, and a check that failed isn't one", () => {
+  const tuesday = board(local(22), [1, 2, 3, 4, 5].map(quiet));
+  const failing = quiet(5);
+  failing.node.commits!.nodes[0].commit.statusCheckRollup = { state: "FAILURE" };
+  const today = board(local(23), [...[1, 2, 3, 4].map((n) => replied(n, local(22, 15))), failing]);
+  assert.equal(since(tuesday, today), "Since Tuesday: 4 PRs with a new reply.");
+});
+
+test("a board saved before earlier boards were kept still loads", () => {
+  publicBoardStore.write({ board: board(local(22, 9), []) } as unknown as ReturnType<typeof publicBoardStore.read>);
+  assert.equal(saveBoard(board(local(22, 10), [])), null);
 });
