@@ -143,8 +143,8 @@ export function DiscoverView() {
         <section className={p.panel} aria-busy={loading}>
           <div className={p.panelHead}>
             <div>
-              <h2>New routes</h2>
-              <p>Created in the last 150 days, by stars</p>
+              <h2>Young repos</h2>
+              <p>Made in the last 150 days, under 3,000 stars, most starred first</p>
             </div>
             <span className={`${p.tag} ${p.tagLive}`}>Live from GitHub</span>
           </div>

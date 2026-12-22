@@ -57,8 +57,8 @@ export function Inbound({ initial }: { initial: Discovery }) {
   return (
     <section ref={ref} id="inbound" className={sec.section} aria-labelledby="inbound-title">
       <SectionHead id="inbound-title" title="Fresh repos in the topics you follow.">
-        Spool searches GitHub for repos created in the last five months in your topics and ranks them by stars, so you find
-        projects while they&rsquo;re still small. These strips are live: pick up to three topics and it searches again.
+        Spool searches GitHub for repos made in the last five months in your topics with fewer than 3,000 stars. The most
+        starred come first. Pick up to three topics and it searches again.
       </SectionHead>
 
       <div className={s.picker}>
@@ -98,7 +98,7 @@ export function Inbound({ initial }: { initial: Discovery }) {
             {loading ? (
               <span className="shimmer">Searching GitHub…</span>
             ) : (
-              `${Math.min(SHOWN, data.repos.length)} newest repos with the most stars in ${topics.join(", ")}`
+              `${Math.min(SHOWN, data.repos.length)} repos under 3,000 stars in ${data.topics.join(", ")}, most starred first`
             )}
           </p>
           <LiveTag>Live from GitHub search</LiveTag>

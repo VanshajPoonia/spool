@@ -5,6 +5,7 @@ import type { FirstIssue } from "./github";
 import { pickFirstIssues } from "./first-issues";
 import { newestList } from "./gsoc";
 import { topicQualifier } from "./topics";
+import { isAdult, youngRepos } from "./young";
 
 /*
  * Public program feeds, read on the server and cached.
@@ -431,11 +432,11 @@ type RepoNode = {
 export async function discoverTopic(topic: string, sinceDay: string): Promise<FoundRepo[] | null> {
   "use cache";
   cacheLife("hours");
-  const q = `${topicQualifier(topic)} created:>${sinceDay} stars:>25 archived:false`;
+  const q = youngRepos(topicQualifier(topic), sinceDay);
   if (process.env.GITHUB_TOKEN) {
     try {
       const data = await gql<{ search: { nodes: RepoNode[] } }>(
-        `query($q: String!) { search(query: $q, type: REPOSITORY, first: 8) { nodes { ... on Repository {
+        `query($q: String!) { search(query: $q, type: REPOSITORY, first: 12) { nodes { ... on Repository {
           nameWithOwner description url stargazerCount createdAt primaryLanguage { name } repositoryTopics(first: 20) { nodes { topic { name } } }
         } } } }`,
         { q: `${q} sort:stars-desc` },
@@ -450,12 +451,14 @@ export async function discoverTopic(topic: string, sinceDay: string): Promise<Fo
           created: r.createdAt,
           url: r.url,
           topics: r.repositoryTopics.nodes.map((n) => n.topic.name),
-        }));
+        }))
+        .filter((r) => !isAdult(r))
+        .slice(0, 8);
     } catch {
       return null;
     }
   }
-  const url = `https://api.github.com/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=8`;
+  const url = `https://api.github.com/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=12`;
   const headers: Record<string, string> = { ...UA, Accept: "application/vnd.github+json" };
   if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
   try {
@@ -472,15 +475,18 @@ export async function discoverTopic(topic: string, sinceDay: string): Promise<Fo
         topics?: string[];
       }[];
     };
-    return data.items.map((r) => ({
-      full: r.full_name,
-      description: r.description ?? "",
-      stars: r.stargazers_count,
-      language: r.language,
-      created: r.created_at,
-      url: r.html_url,
-      topics: r.topics ?? [],
-    }));
+    return data.items
+      .map((r) => ({
+        full: r.full_name,
+        description: r.description ?? "",
+        stars: r.stargazers_count,
+        language: r.language,
+        created: r.created_at,
+        url: r.html_url,
+        topics: r.topics ?? [],
+      }))
+      .filter((r) => !isAdult(r))
+      .slice(0, 8);
   } catch {
     return null;
   }

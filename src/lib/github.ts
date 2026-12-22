@@ -13,6 +13,7 @@ import { isLanguage, topicQualifier } from "./topics";
 import type { LogPr } from "./logbook";
 import type { FoundRepo } from "./programs";
 import { ASKS, type WatchedIssue } from "./watch";
+import { isAdult, youngRepos } from "./young";
 
 const API = "https://api.github.com";
 
@@ -626,8 +627,8 @@ export async function fetchDiscovery(token: string, interests: string[]) {
   const parts: string[] = [];
   const vars: Record<string, string> = {};
   picked.forEach((t, i) => {
-    vars[`r${i}`] = `${topicQualifier(t)} created:>${since} stars:>20 archived:false sort:stars-desc`;
-    parts.push(`r${i}: search(query: $r${i}, type: REPOSITORY, first: 8) { nodes { ... on Repository { nameWithOwner description url stargazerCount createdAt primaryLanguage { name color } repositoryTopics(first: 6) { nodes { topic { name } } } } } }`);
+    vars[`r${i}`] = `${youngRepos(topicQualifier(t), since)} sort:stars-desc`;
+    parts.push(`r${i}: search(query: $r${i}, type: REPOSITORY, first: 12) { nodes { ... on Repository { nameWithOwner description url stargazerCount createdAt primaryLanguage { name color } repositoryTopics(first: 20) { nodes { topic { name } } } } } }`);
   });
   const issueLangs = langs.length ? langs : ["typescript", "python"];
   issueLangs.slice(0, 3).forEach((l, i) => {
@@ -643,8 +644,10 @@ export async function fetchDiscovery(token: string, interests: string[]) {
 
   const repos = new Map<string, FoundRepoGql & { matched: string[] }>();
   picked.forEach((t, i) => {
-    for (const r of (data[`r${i}`]?.nodes ?? []) as FoundRepoGql[]) {
-      if (!r?.nameWithOwner) continue;
+    const found = ((data[`r${i}`]?.nodes ?? []) as FoundRepoGql[]).filter(
+      (r) => r?.nameWithOwner && !isAdult({ full: r.nameWithOwner, description: r.description ?? "", topics: r.repositoryTopics.nodes.map((n) => n.topic.name) }),
+    );
+    for (const r of found.slice(0, 8)) {
       const prev = repos.get(r.nameWithOwner);
       if (prev) prev.matched.push(t);
       else repos.set(r.nameWithOwner, { ...r, matched: [t] });
@@ -665,18 +668,21 @@ export async function fetchTopicPublic(topic: string): Promise<FoundRepo[]> {
   const kept = publicTopics.get(topic);
   if (kept && Date.now() - kept.at < 3600000) return kept.repos;
   const since = new Date(Date.now() - 150 * 86400000).toISOString().slice(0, 10);
-  const q = `${topicQualifier(topic)} created:>${since} stars:>25 archived:false`;
-  const res = await guestSearch(`/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=8`);
+  const q = youngRepos(topicQualifier(topic), since);
+  const res = await guestSearch(`/search/repositories?q=${encodeURIComponent(q)}&sort=stars&order=desc&per_page=12`);
   if (!res.ok) throw new GitHubError(explain(res.status, `GitHub answered ${res.status}.`), res.status);
-  const repos = ((await res.json()) as { items: RestRepo[] }).items.map((r) => ({
-    full: r.full_name,
-    description: r.description ?? "",
-    stars: r.stargazers_count,
-    language: r.language,
-    created: r.created_at,
-    url: r.html_url,
-    topics: r.topics ?? [],
-  }));
+  const repos = ((await res.json()) as { items: RestRepo[] }).items
+    .map((r) => ({
+      full: r.full_name,
+      description: r.description ?? "",
+      stars: r.stargazers_count,
+      language: r.language,
+      created: r.created_at,
+      url: r.html_url,
+      topics: r.topics ?? [],
+    }))
+    .filter((r) => !isAdult(r))
+    .slice(0, 8);
   publicTopics.set(topic, { at: Date.now(), repos });
   return repos;
 }
