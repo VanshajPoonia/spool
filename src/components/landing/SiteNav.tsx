@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Moon, Sun, Volume2, VolumeX } from "lucide-react";
 import { PrintText } from "@/components/print/PrintText";
 import type { Variant } from "@/lib/experiment-types";
@@ -9,6 +9,47 @@ import { FACES } from "@/lib/faces";
 import { setPrefs, usePrefs } from "@/lib/prefs";
 import { usePageFace } from "./mood";
 import s from "./nav.module.css";
+
+const LINKS = (
+  <>
+    <a href="#how-it-works">How it works</a>
+    <a href="#gsoc">GSoC</a>
+    <a href="#programs">Programs</a>
+    <Link href="/board?demo=1">Sample board</Link>
+    <Link href="/board/discover">Browse as guest</Link>
+  </>
+);
+
+/* The same links on a narrow screen, where the bar has no room for them. */
+function Menu() {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDetailsElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const press = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      ref.current?.querySelector("summary")?.focus();
+    };
+    window.addEventListener("pointerdown", press);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("pointerdown", press);
+      window.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+  return (
+    <details ref={ref} className={s.menu} open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary>Menu</summary>
+      <nav aria-label="Primary" onClick={(e) => (e.target as Element).closest("a") && setOpen(false)}>
+        {LINKS}
+      </nav>
+    </details>
+  );
+}
 
 export function SiteNav({ variant }: { variant: Variant }) {
   const { face } = usePageFace();
@@ -34,11 +75,7 @@ export function SiteNav({ variant }: { variant: Variant }) {
       </Link>
 
       <nav className={s.links} aria-label="Primary">
-        <a href="#how-it-works">How it works</a>
-        <a href="#gsoc">GSoC</a>
-        <a href="#programs">Programs</a>
-        <Link href="/board?demo=1">Sample board</Link>
-        <Link href="/board/discover">Browse as guest</Link>
+        {LINKS}
       </nav>
 
       <div className={s.end}>
@@ -54,7 +91,7 @@ export function SiteNav({ variant }: { variant: Variant }) {
         </button>
         <button
           type="button"
-          className={s.toggle}
+          className={`${s.toggle} ${s.sound}`}
           aria-pressed={prefs.sound}
           onClick={() => setPrefs({ sound: !prefs.sound })}
           title={prefs.sound ? "Turn sound off" : "Turn sound on"}
@@ -74,6 +111,7 @@ export function SiteNav({ variant }: { variant: Variant }) {
             <span className={s.ctaShort}>Connect</span>
           </a>
         )}
+        <Menu />
       </div>
     </header>
   );
