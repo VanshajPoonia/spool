@@ -34,10 +34,10 @@ const SAMPLE_OCT: Oct = {
   open: 1,
   closed: 1,
   items: [
-    { id: "o1", title: "Stream rows from cursor in batches", url: "#", repo: "quarry-db/quarry", state: "MERGED" },
-    { id: "o2", title: "Add retry jitter to webhook sender", url: "#", repo: "harbor-sh/harbor", state: "MERGED" },
-    { id: "o3", title: "Push LIMIT down through views", url: "#", repo: "quarry-db/quarry", state: "OPEN" },
-    { id: "o4", title: "CSS-only Tooltip", url: "#", repo: "lattice/lattice-ui", state: "CLOSED" },
+    { id: "o1", title: "Stream rows from cursor in batches", url: "https://github.com", repo: "quarry-db/quarry", state: "MERGED" },
+    { id: "o2", title: "Add retry jitter to webhook sender", url: "https://github.com", repo: "harbor-sh/harbor", state: "MERGED" },
+    { id: "o3", title: "Push LIMIT down through views", url: "https://github.com", repo: "quarry-db/quarry", state: "OPEN" },
+    { id: "o4", title: "CSS-only Tooltip", url: "https://github.com", repo: "lattice/lattice-ui", state: "CLOSED" },
   ],
 };
 

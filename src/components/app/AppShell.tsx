@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ReactNode, Suspense, useEffect, useMemo, useRef } from "react";
+import { type MouseEvent, ReactNode, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw, Search } from "lucide-react";
 import { PrintText } from "@/components/print/PrintText";
 import { carrier } from "@/lib/carriers";
 import { ago } from "@/lib/classify";
 import { trackExperiment } from "@/lib/experiment-client";
 import { FACES } from "@/lib/faces";
+import { isInvented } from "@/lib/sample-board";
 import { updateSettings, useAuth, useUsage, windowLeft } from "@/lib/store";
 import { Alerts } from "./Alerts";
 import { BoardProvider, useBoard } from "./BoardProvider";
@@ -196,12 +197,12 @@ function MobileBar() {
   );
 }
 
-function SampleBand() {
+function SampleBand({ told }: { told: boolean }) {
   const auth = useAuth();
   return (
-    <div className={s.sample} role="status">
+    <div className={s.sample} data-told={told || undefined} role="status">
       <span className={s.sampleTag}>Sample data</span>
-      <p>Invented repos and people, run through the same rules as your real bay.</p>
+      <p>{told ? "That one is invented, so there is nothing to open." : "Invented repos and people, run through the same rules as your real bay."}</p>
       <button type="button" onClick={() => updateSettings({ demo: false })}>
         {auth ? "Back to my bay" : "Leave sample data"}
       </button>
@@ -213,10 +214,26 @@ function Body({ children }: { children: ReactNode }) {
   const { mode, ready } = useBoard();
   // The page always renders (so its segment is part of the shell); it stays hidden until the browser store is read.
   const gated = !ready;
+  // Counts the invented links pressed, so each press keeps the answer up for its full time.
+  const [told, setTold] = useState(0);
+  useEffect(() => {
+    if (!told) return;
+    const t = window.setTimeout(() => setTold(0), 6000);
+    return () => window.clearTimeout(t);
+  }, [told]);
+  const stop = (e: MouseEvent) => {
+    // A right click opens the menu, not the link.
+    if (e.button === 2 || !(e.target instanceof Element)) return;
+    const link = e.target.closest<HTMLAnchorElement>("a[href]");
+    if (!link || !isInvented(link.href)) return;
+    e.preventDefault();
+    setTold((n) => n + 1);
+  };
+  const guard = mode === "sample" ? stop : undefined;
   return (
     <>
-      {mode === "sample" && <SampleBand />}
-      <div hidden={gated} className={gated ? s.boot : undefined}>
+      {mode === "sample" && <SampleBand told={told > 0} />}
+      <div hidden={gated} className={gated ? s.boot : undefined} onClickCapture={guard} onAuxClickCapture={guard}>
         {children}
       </div>
     </>

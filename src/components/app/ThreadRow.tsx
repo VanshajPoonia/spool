@@ -92,6 +92,8 @@ type Props = {
   planSt: PlanStore;
   selected: boolean;
   dim: boolean;
+  /** invented threads have nothing on GitHub to open */
+  sample: boolean;
   onSelect: (t: Thread) => void;
 };
 
@@ -110,7 +112,7 @@ export function stripState(t: Thread): StripState {
   return "idle";
 }
 
-export const ThreadRow = memo(function ThreadRow({ t, code, now, fresh, pinned, snoozedUntil, note, prio, planSt, selected, dim, onSelect }: Props) {
+export const ThreadRow = memo(function ThreadRow({ t, code, now, fresh, pinned, snoozedUntil, note, prio, planSt, selected, dim, sample, onSelect }: Props) {
   return (
     <Strip
       as="li"
@@ -165,10 +167,12 @@ export const ThreadRow = memo(function ThreadRow({ t, code, now, fresh, pinned, 
             <span className="sr-only">{pinned ? "Unpin" : "Pin"}</span>
           </button>
           {t.next !== "done" && <SnoozeMenu id={t.id} snoozedUntil={snoozedUntil} />}
-          <a className={s.iconBtn} href={t.url} target="_blank" rel="noreferrer" title="Open on GitHub">
-            <ArrowUpRight size={16} aria-hidden="true" />
-            <span className="sr-only">Open on GitHub</span>
-          </a>
+          {!sample && (
+            <a className={s.iconBtn} href={t.url} target="_blank" rel="noreferrer" title="Open on GitHub">
+              <ArrowUpRight size={16} aria-hidden="true" />
+              <span className="sr-only">Open on GitHub</span>
+            </a>
+          )}
         </span>
       }
     />

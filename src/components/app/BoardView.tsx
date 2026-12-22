@@ -314,8 +314,9 @@ export function BoardView() {
       } else if (e.key === "?") setHelp((h) => !h);
       else if (e.key === "E" && e.shiftKey) seeAll();
       else if (selected) {
-        if (e.key === "o") window.open(selected.url, "_blank", "noopener");
-        else if (e.key === "p") togglePin(selected.id);
+        if (e.key === "o") {
+          if (mode !== "sample") window.open(selected.url, "_blank", "noopener");
+        } else if (e.key === "p") togglePin(selected.id);
         else if (e.key === "s" && selected.next !== "done") snooze(selected.id, 1);
         else if (e.key === "Enter") setSel(selected.id);
         else if (e.key === "1" || e.key === "2" || e.key === "3") setPrio(planSt, threadKey(selected.id), Number(e.key) as Prio);
@@ -324,7 +325,7 @@ export function BoardView() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [order, sel, selected, see, seeAll, planSt]);
+  }, [order, sel, selected, see, seeAll, planSt, mode]);
 
   const row = (t: Thread) => (
     <ThreadRow
@@ -340,6 +341,7 @@ export function BoardView() {
       planSt={planSt}
       selected={sel === t.id}
       dim={!!sel && sel !== t.id}
+      sample={mode === "sample"}
       onSelect={select}
     />
   );

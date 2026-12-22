@@ -3,7 +3,9 @@
  * Shaped exactly like GitHub's responses so the real classifier runs on it.
  */
 
+import { sampleFollowing } from "./follow";
 import type { FirstIssue, FoundRepoGql, HistNode, History, OwnRepo, RawBoard, RawNode, Source, TimelineEvent } from "./github";
+import { ownerOf } from "./orgs";
 import { FLEET } from "./sample-threads";
 import type { WatchedIssue, WatchItem } from "./watch";
 
@@ -246,4 +248,14 @@ export function sampleWatched(now = Date.now()): { item: WatchItem; issue: Watch
       issue: issue({ title: "Document cursor lifetimes", state: "CLOSED", stateReason: "COMPLETED", closedAt: iso(10 * D) }),
     },
   ];
+}
+
+const OWNERS = new Set([ME, ...SPECS.map((s) => s.repo), ...FLEET.map((f) => f.repo), ...sampleFollowing(0).follows.map((f) => f.target)].map(ownerOf));
+
+/** A GitHub link that only exists on the sample board. Some of these names belong to real accounts, so nothing may open them. */
+export function isInvented(href: string) {
+  if (!URL.canParse(href)) return false;
+  const u = new URL(href);
+  const owner = u.pathname.split("/")[1];
+  return u.hostname === "github.com" && (!owner || OWNERS.has(owner.toLowerCase()));
 }

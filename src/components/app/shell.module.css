@@ -327,6 +327,15 @@
   font-size: 13px;
 }
 
+/* the answer to a press on an invented link stays in sight however far down the page it was */
+.sample[data-told] {
+  position: sticky;
+  top: 8px;
+  z-index: 30;
+  background: var(--bay-2);
+  color: var(--ink);
+}
+
 .sampleTag {
   flex: none;
   height: 20px;
@@ -442,6 +451,12 @@
   }
   .sample p {
     display: none;
+  }
+  .sample[data-told] {
+    top: 90px;
+  }
+  .sample[data-told] p {
+    display: block;
   }
   .sample button {
     margin-left: auto;

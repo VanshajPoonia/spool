@@ -133,6 +133,12 @@
   transition: background-color var(--dur-quick) var(--ease-quad);
 }
 
+/* stands where the button would, in the sample's drawer */
+.invented {
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
 .open:hover {
   background: color-mix(in oklab, var(--ink) 88%, var(--console));
 }

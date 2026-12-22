@@ -104,10 +104,14 @@ export function ThreadDetail({ t, code, mode, now, onClose }: { t: Thread; code?
       <p className={s.reason}>{t.reason}</p>
 
       <div className={s.actions}>
-        <a href={t.url} target="_blank" rel="noreferrer" className={s.open}>
-          Open on GitHub
-          <ArrowUpRight size={18} aria-hidden="true" />
-        </a>
+        {mode === "sample" ? (
+          <span className={s.invented}>Invented, so there is nothing to open</span>
+        ) : (
+          <a href={t.url} target="_blank" rel="noreferrer" className={s.open}>
+            Open on GitHub
+            <ArrowUpRight size={18} aria-hidden="true" />
+          </a>
+        )}
         <button type="button" className={s.btn} onClick={() => togglePin(t.id)} aria-pressed={pinned}>
           {pinned ? <PinOff size={16} aria-hidden="true" /> : <Pin size={16} aria-hidden="true" />}
           {pinned ? "Unpin" : "Pin"}
