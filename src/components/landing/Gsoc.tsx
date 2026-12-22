@@ -285,6 +285,7 @@ export function Gsoc({ data, fetchedAt }: { data: GsocData | null; fetchedAt: st
             <span className={s.phaseLabel}>Now</span>
             <PrintText value={gsocPhase(data.phase)} length={gsocPhase(data.phase).length} label={`Phase: ${gsocPhase(data.phase).toLowerCase()}`} />
           </span>
+          {now && <span className={s.today}>Today, {new Date(now).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</span>}
           <div className={s.seg} role="group" aria-label="Project size">
             {SIZES.map((z) => (
               <button key={z} type="button" aria-pressed={size === z} onClick={() => setSize(z)}>
@@ -313,11 +314,7 @@ export function Gsoc({ data, fetchedAt }: { data: GsocData | null; fetchedAt: st
           </div>
           <div className={s.track} aria-hidden="true">
             <span className={s.trackDone} />
-            {here !== null && (
-              <span className={s.here}>
-                <span className={s.hereTag}>Today</span>
-              </span>
-            )}
+            {here !== null && <span className={s.here} />}
           </div>
           <ol className={s.stops} aria-label={`GSoC ${data.year} timeline`}>
             {all.map((x) => stop(x, x.major ? (majors.indexOf(x) % 2 ? "above" : "below") : "minor"))}

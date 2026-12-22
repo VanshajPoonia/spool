@@ -32,6 +32,25 @@
   font-weight: 500;
 }
 
+/* the key to the marker on the line, which has no room for a label of its own */
+.today {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--ink-2);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.today::before {
+  content: "";
+  width: 7px;
+  height: 14px;
+  border-radius: 2px;
+  background: var(--move);
+  box-shadow: inset 0 0 0 1px var(--rule-2);
+}
+
 .seg {
   display: flex;
   padding: 3px;
@@ -151,24 +170,6 @@
   transition:
     opacity 160ms linear,
     transform 420ms var(--ease-out);
-}
-
-.hereTag {
-  position: absolute;
-  top: calc(100% + 7px);
-  left: 50%;
-  padding: 2px 5px 1px;
-  border-radius: 3px;
-  background: var(--move);
-  color: var(--move-ink);
-  font-family: var(--font-print);
-  font-variation-settings: var(--print-wdth);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  transform: translateX(-50%);
 }
 
 .stops {
@@ -634,6 +635,16 @@
   }
 }
 
+/* a gap between the words and the line, so the marker passes without touching them */
+@media (min-width: 641px) {
+  .stop[data-lane="below"] .stopName {
+    margin-top: 3px;
+  }
+  .stop[data-lane="above"] .stopDate {
+    margin-bottom: 3px;
+  }
+}
+
 /* on a phone the line runs down the left and every stop is a row; the line draws downward */
 @media (max-width: 640px) {
   .siteLink {
@@ -669,13 +680,6 @@
     width: 22px;
     height: 12px;
     transform: translate(-50%, -50%) scale(var(--hk));
-  }
-  .hereTag {
-    bottom: auto;
-    top: 50%;
-    left: calc(100% + 8px);
-    transform: translateY(-50%);
-    display: none;
   }
   .stops {
     display: grid;

@@ -158,7 +158,7 @@ function spool(): Part[] {
     const curve = `M${r1(from[0])} ${r1(from[1])}C${r1(from[0])} ${r1(join[1])} ${r1(join[0] + out * 46)} ${r1(join[1])} ${r1(join[0])} ${r1(join[1])}`;
     const d = curve + line(wrap).replace(/^M/, "L");
     parts.push({ t: "thread", tone: r.tone, d });
-    parts.push({ t: "beam", tone: r.tone, d });
+    parts.push({ t: "beam", tone: r.tone, d, o: 0 });
   }
   return parts;
 }
@@ -453,11 +453,12 @@ function Figure({ fig, scrub }: { fig: Fig & { view: string }; scrub: boolean })
     const svg = ref.current;
     if (!svg) return;
     const paths = Array.from(svg.querySelectorAll("path"));
-    const was: Painted[] = fig.parts.map((p) => ({ d: p.d, o: p.o ?? 1, tone: p.tone ?? "", fill: p.fill ?? "", off: 0 }));
     if (!scrub) {
-      fig.parts.forEach((part, i) => paths[i] && paint(paths[i], part, 0, was[i]));
+      // The scroll may have painted over the resting drawing, so every part is written again.
+      fig.parts.forEach((part, i) => paths[i] && paint(paths[i], part, 0, { d: "", o: -1, tone: "-", fill: "-", off: -1 }));
       return;
     }
+    const was: Painted[] = fig.parts.map((p) => ({ d: p.d, o: p.o ?? 1, tone: p.tone ?? "", fill: p.fill ?? "", off: 0 }));
     let last = -1;
     return onScrollFrame(() => {
       const p = travel(svg, 0.95, 0.28);
