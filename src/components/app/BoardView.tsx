@@ -12,6 +12,7 @@ import { GOALS, ownerOf, sampleOrgs, type Goal } from "@/lib/orgs";
 import { openPrsByOwner } from "@/lib/outsider";
 import { prioRank, threadKey, type Prio } from "@/lib/plan";
 import { planStoreFor, setPrio, snooze, togglePin, updateSettings, useMeta, useSettings } from "@/lib/store";
+import { nearestRow, nextRow, type Place } from "@/lib/triage";
 import { useBoard } from "./BoardProvider";
 import { FirstRun } from "./FirstRun";
 import { OPEN_THREAD } from "./openThread";
@@ -186,7 +187,10 @@ const SHORTCUTS: [string, string][] = [
 
 const rowOf = (id: string) => document.querySelector<HTMLElement>(`[data-id="${CSS.escape(id)}"]`);
 const rowButton = (id: string) => rowOf(id)?.querySelector<HTMLElement>(":scope > button") ?? null;
-const focusRow = (id: string) => rowButton(id)?.focus({ preventScroll: true });
+const focusRow = (id: string) => {
+  rowButton(id)?.focus({ preventScroll: true });
+  rowOf(id)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+};
 
 export function BoardView() {
   const { threads, fresh, loading, error, mode, now, refresh, seeAll, see, fetchedAt, codeFor, login, pending, missing, more } = useBoard();
@@ -206,11 +210,6 @@ export function BoardView() {
   const [sel, setSel] = useState<string | null>(null);
   // Goes up each time focus should move into the details, and back to 0 while j and k walk the rows.
   const [inside, setInside] = useState(0);
-  // The row to go back to, and where j and k carry on from once the details are closed.
-  const last = useRef<string | null>(null);
-  useEffect(() => {
-    if (sel) last.current = sel;
-  }, [sel]);
   const [help, setHelp] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -259,6 +258,15 @@ export function BoardView() {
     () => [...groups.you, ...groups.them, ...groups.claims, ...groups.watch, ...groups.snoozed, ...groups.done],
     [groups],
   );
+  // Where Esc goes back to, and where j and k carry on from. A filter or a fold can hide the row, so its neighbours are kept too.
+  const last = useRef<Place>({ id: null, was: [] });
+  const before = useRef<string[]>([]);
+  useEffect(() => {
+    const ids = order.map((t) => t.id);
+    // Opening a new thread can take it off the New list at once, and then the order before still has it.
+    if (sel && (sel !== last.current.id || rowOf(sel))) last.current = { id: sel, was: ids.includes(sel) ? ids : before.current };
+    before.current = ids;
+  }, [sel, order]);
   const selected = sel ? threads.find((t) => t.id === sel) ?? null : null;
 
   const repos = useMemo(() => {
@@ -291,9 +299,14 @@ export function BoardView() {
     [threads, see],
   );
   const close = useCallback(() => {
-    if (last.current) focusRow(last.current);
+    const ids = order.map((t) => t.id);
+    const to = nearestRow(last.current, ids.filter(rowOf));
+    if (to) {
+      last.current = { id: to, was: ids };
+      focusRow(to);
+    } else searchRef.current?.focus();
     setSel(null);
-  }, []);
+  }, [order]);
 
   // Cmd+K hands a thread over when the board is already up, and comes with /board#thread=<id> from anywhere else.
   useEffect(() => {
@@ -324,17 +337,19 @@ export function BoardView() {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       // Only the rows on screen, because a folded group's threads are in `order` too.
       const drawn = order.filter((t) => rowOf(t.id));
-      const place = (id: string | null) => drawn.findIndex((t) => t.id === id);
       const go = (t: Thread | undefined) => {
         if (!t) return;
         setSel(t.id);
         setInside(0);
         see(t);
         focusRow(t.id);
-        rowOf(t.id)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
       };
-      if (e.key === "j") go(drawn[Math.min(drawn.length - 1, place(sel ?? last.current) + 1)]);
-      else if (e.key === "k") go(drawn[Math.max(0, place(sel ?? last.current) - 1)]);
+      const step = (by: 1 | -1) => {
+        const to = nextRow(last.current, drawn.map((t) => t.id), by);
+        go(drawn.find((t) => t.id === to));
+      };
+      if (e.key === "j") step(1);
+      else if (e.key === "k") step(-1);
       else if (e.key === "Escape") {
         if (sel) close();
       } else if (e.key === "/") {
@@ -348,7 +363,7 @@ export function BoardView() {
         } else if (e.key === "p") togglePin(selected.id);
         else if (e.key === "s" && selected.next !== "done") {
           // Its neighbour now, because the row leaves the list the moment it is snoozed.
-          const at = place(selected.id);
+          const at = drawn.indexOf(selected);
           const next = drawn[at + 1] ?? drawn[at - 1];
           snooze(selected.id, 1);
           if (at >= 0 && next) go(next);
