@@ -48,7 +48,7 @@ function Countdown({ label, days, sub, href }: { label: string; days: number | n
     <div className={s.cd}>
       <span className={s.cdLabel}>{label}</span>
       <div className={s.cdRow}>
-        <PrintText value={days === null ? "--" : String(Math.max(0, days))} length={3} intro label={days === null ? "" : `${days} days`} />
+        <PrintText value={days === null ? "--" : String(Math.max(0, days))} length={3} intro label={days === null ? "" : undefined} />
         <span className={s.cdUnit}>{days === 1 ? "day" : "days"}</span>
       </div>
       <span className={s.cdSub}>
@@ -358,7 +358,7 @@ export function ProgramsView({ data }: { data: Programs }) {
               <div>
                 <h2>Open source YC startups</h2>
                 <p>
-                  {data.ycOpen ? `${data.ycOpen.total} from past batches, ${data.ycOpen.hiring} hiring. Newest first.` : "The company list didn't answer."}
+                  {data.ycOpen ? `${data.ycOpen.total} in YC's directory, ${data.ycOpen.hiring} hiring. Newest first.` : "The company list didn't answer."}
                 </p>
               </div>
               <Link className={p.btn} href="/board/programs/yc">

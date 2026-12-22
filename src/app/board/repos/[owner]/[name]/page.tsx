@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 export default function RepoPage() {
   return (
     <Suspense>
-      <GitHubOnly what="repos">
+      <GitHubOnly what="repo">
         <RepoTimetable />
       </GitHubOnly>
     </Suspense>

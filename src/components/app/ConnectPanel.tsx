@@ -16,7 +16,11 @@ const COPY = {
   },
   repos: {
     title: "Your repos need GitHub.",
-    lede: "The carrier record is built from your own PR and issue history, so Spool needs a read-only token to load it.",
+    lede: "This page is built from your own PRs and issues, so Spool needs a token that can only read.",
+  },
+  repo: {
+    title: "This report needs GitHub.",
+    lede: "Spool reads the repo's pull requests with your token, which only needs to read public data.",
   },
   following: {
     title: "Following needs GitHub.",

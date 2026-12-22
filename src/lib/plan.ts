@@ -229,9 +229,10 @@ export const SAMPLE_PLAN: Plan = {
     "t:sample-6": 2,
     "t:sample-4": 1,
   },
+  // No dates, or the cards would grow older every week.
   tasks: {
-    "sample-gsoc": { title: "Draft a GSoC proposal for quarry-db", url: null, createdAt: "2026-10-01T09:00:00.000Z" },
-    "sample-read": { title: "Read fern's contributing guide", url: null, createdAt: "2026-10-03T09:00:00.000Z" },
+    "sample-gsoc": { title: "Draft a GSoC proposal for quarry-db", url: null, createdAt: "" },
+    "sample-read": { title: "Read fern's contributing guide", url: null, createdAt: "" },
   },
   hidden: {},
 };

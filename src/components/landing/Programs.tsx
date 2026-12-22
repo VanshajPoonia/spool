@@ -38,7 +38,7 @@ function DaysBox({ days }: { days: number | null }) {
   const v = days === null ? "--" : String(Math.max(0, days));
   return (
     <span className={s.days}>
-      <PrintText key={v.length} value={v} length={v.length} introOnView label={days === null ? "Date not set" : `${v} days`} />
+      <PrintText key={v.length} value={v} length={v.length} introOnView label={days === null ? "Date not set" : undefined} />
       <span>{days === 1 ? "day" : "days"}</span>
     </span>
   );

@@ -45,19 +45,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_BOOT }} />
       </head>
       <body>
-        <div
-          hidden
-          dangerouslySetInnerHTML={{
-            __html: `<!--
-THESIS: Spool is where a contributor's open threads wind up, sorted by whose move it is, built at Linear's craft and paced like Stripe. It refuses the dashboard-screenshot hero, feature-card bentos, stat-card rows and monospace costume.
-OWN-WORLD: Near-black console, grey steps, white-alpha hairlines; Inter 510 set tight with an Ink Soft second voice; colour only in marks (yellow half circle, red stalled square, kind dots); light pills with a hover arrow; isometric hairline plates; letter faces; retyping numerals.
-STORY: The visitor watches a real-scale Spool window play a contributor's day, reads the three ideas, learns to read one row, sees PRs land and silence turn red, finds what lies beyond their threads, then connects a token or opens the sample board.
-FIRST VIEWPORT: A two-line H1 across the column, lede and two pills under it, a live next-deadline link at right; below, a full-width three-pane Spool window (sidebar, bay, thread activity) with a day scrubber, its top half above the fold.
-FORM: The canon, pinned by the user: Linear-led, Stripe-paced, Cursor-framed. No seed; the pin beats the roll.
-FINISH: unreviewed and undocumented is unfinished; this build ends with the finish review, the verdict, DESIGN.md, and every shipping raster carrying its provenance
--->`,
-          }}
-        />
         <PrefsBoot />
         {children}
       </body>

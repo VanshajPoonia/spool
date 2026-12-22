@@ -116,7 +116,7 @@ export function ThreadDetail({ t, code, mode, now, onClose }: { t: Thread; code?
           {pinned ? <PinOff size={16} aria-hidden="true" /> : <Pin size={16} aria-hidden="true" />}
           {pinned ? "Unpin" : "Pin"}
         </button>
-        {t.next !== "done" && <SnoozeMenu id={t.id} snoozedUntil={snoozedUntil} />}
+        {t.next !== "done" && <SnoozeMenu id={t.id} name={`${t.repo}#${t.num}`} snoozedUntil={snoozedUntil} />}
         {snoozedUntil && <span className={s.snoozed}>Snoozed until {fmtDate(snoozedUntil)}</span>}
         {sig?.sign?.url && (
           <a href={sig.sign.url} target="_blank" rel="noreferrer" className={s.btn}>

@@ -19,7 +19,7 @@ export const SNOOZES: { label: string; days: number }[] = [
   { label: "In 2 weeks", days: 14 },
 ];
 
-export function SnoozeMenu({ id, onDone, snoozedUntil }: { id: string; onDone?: () => void; snoozedUntil?: string }) {
+export function SnoozeMenu({ id, name, onDone, snoozedUntil }: { id: string; name: string; onDone?: () => void; snoozedUntil?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -44,7 +44,7 @@ export function SnoozeMenu({ id, onDone, snoozedUntil }: { id: string; onDone?: 
         }}
       >
         <Clock size={16} aria-hidden="true" />
-        <span className="sr-only">Snooze</span>
+        <span className="sr-only">Snooze {name}</span>
       </button>
       {open && (
         <div className={s.menu} role="menu" onClick={(e) => e.stopPropagation()}>
@@ -113,6 +113,7 @@ export function stripState(t: Thread): StripState {
 }
 
 export const ThreadRow = memo(function ThreadRow({ t, code, now, fresh, pinned, snoozedUntil, note, prio, planSt, selected, dim, sample, onSelect }: Props) {
+  const name = `${t.repo}#${t.num}`;
   return (
     <Strip
       as="li"
@@ -152,10 +153,10 @@ export const ThreadRow = memo(function ThreadRow({ t, code, now, fresh, pinned, 
       onClick={() => onSelect(t)}
       expanded={selected}
       asideOverlay
-      label={`${t.title}, ${t.repo}#${t.num}. ${t.status}. ${t.reason}. Quiet ${t.quietDays} days.`}
+      label={`${t.title}, ${name}. ${t.status}. ${t.reason}. Quiet ${t.quietDays} days.`}
       aside={
         <span className={s.actions}>
-          <PriorityMenu st={planSt} k={threadKey(t.id)} p={prio} label={`${t.repo}#${t.num}`} />
+          <PriorityMenu st={planSt} k={threadKey(t.id)} p={prio} label={name} />
           <button
             type="button"
             className={s.iconBtn}
@@ -164,13 +165,15 @@ export const ThreadRow = memo(function ThreadRow({ t, code, now, fresh, pinned, 
             aria-pressed={pinned}
           >
             {pinned ? <PinOff size={16} aria-hidden="true" /> : <Pin size={16} aria-hidden="true" />}
-            <span className="sr-only">{pinned ? "Unpin" : "Pin"}</span>
+            <span className="sr-only">
+              {pinned ? "Unpin" : "Pin"} {name}
+            </span>
           </button>
-          {t.next !== "done" && <SnoozeMenu id={t.id} snoozedUntil={snoozedUntil} />}
+          {t.next !== "done" && <SnoozeMenu id={t.id} name={name} snoozedUntil={snoozedUntil} />}
           {!sample && (
             <a className={s.iconBtn} href={t.url} target="_blank" rel="noreferrer" title="Open on GitHub">
               <ArrowUpRight size={16} aria-hidden="true" />
-              <span className="sr-only">Open on GitHub</span>
+              <span className="sr-only">Open {name} on GitHub</span>
             </a>
           )}
         </span>

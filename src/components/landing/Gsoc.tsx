@@ -67,7 +67,7 @@ function DaysBox({ days }: { days: number | null }) {
   const unit = days === null ? "days" : days === 0 ? "today" : days > 0 ? (days === 1 ? "day to go" : "days to go") : days === -1 ? "day ago" : "days ago";
   return (
     <span className={s.days}>
-      <PrintText key={v} value={v} length={v.length} intro label={days === null ? "Date not known" : `${v} ${unit}`} />
+      <PrintText key={v} value={v} length={v.length} intro label={days === null ? "Date not known" : undefined} />
       <span>{unit}</span>
     </span>
   );

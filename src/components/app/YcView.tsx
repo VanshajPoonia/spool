@@ -68,7 +68,7 @@ export function YcView({ data }: { data: YcOpenSource | null }) {
           </Link>
           <h1 className={p.h1}>YC open source companies</h1>
           <p className={p.lede}>
-            {companies.length} companies from past YC batches that YC&rsquo;s directory tags as open source, newest batch first. Many hire from their
+            {companies.length} companies from YC batches that YC&rsquo;s directory tags as open source, newest batch first. Many hire from their
             contributors, so a merged PR is a good way in. From YC&rsquo;s company directory via the{" "}
             <a href="https://github.com/yc-oss/api" target="_blank" rel="noreferrer">
               yc-oss API

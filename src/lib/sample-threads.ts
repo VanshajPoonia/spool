@@ -13,12 +13,12 @@ export type QuietThread = {
 };
 
 export const QUIET: QuietThread[] = [
-  { id: "q1", repo: "quarry-db/quarry", num: 2398, title: "Vectorised hash join", quiet: 31, last: "You, Sep 12" },
-  { id: "q2", repo: "lattice/lattice-ui", num: 860, title: "Virtualised Combobox list", quiet: 22, last: "You, Sep 21" },
-  { id: "q3", repo: "harbor-sh/harbor", num: 5051, title: "Retry budget per host", quiet: 17, last: "@ilya, Sep 26: will look next week" },
-  { id: "q4", repo: "mossjs/moss", num: 1102, title: "ESM-only build output", quiet: 9, last: "@ana-r, Oct 4" },
-  { id: "q5", repo: "fernlang/fern", num: 296, title: "Docs: closures chapter", quiet: 5, last: "You, Oct 8" },
-  { id: "q6", repo: "vela-dev/vela", num: 612, title: "Parallel image decode", quiet: 2, last: "@tomasz, Oct 11" },
+  { id: "q1", repo: "quarry-db/quarry", num: 2398, title: "Vectorised hash join", quiet: 31, last: "You" },
+  { id: "q2", repo: "lattice/lattice-ui", num: 860, title: "Virtualised Combobox list", quiet: 22, last: "You" },
+  { id: "q3", repo: "harbor-sh/harbor", num: 5051, title: "Retry budget per host", quiet: 17, last: "@ilya: will look next week" },
+  { id: "q4", repo: "mossjs/moss", num: 1102, title: "ESM-only build output", quiet: 9, last: "@ana-r" },
+  { id: "q5", repo: "fernlang/fern", num: 296, title: "Docs: closures chapter", quiet: 5, last: "You" },
+  { id: "q6", repo: "vela-dev/vela", num: 612, title: "Parallel image decode", quiet: 2, last: "@tomasz" },
 ];
 
 export type FleetRepo = {

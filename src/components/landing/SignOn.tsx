@@ -147,7 +147,7 @@ export function SignOnForm({ onPhase, after = "/board" }: { onPhase?: (p: SignOn
       <div className={s.card} role="group" aria-label="What signing on does">
         <dl className={s.fields}>
           <div>
-            <dt>Controller</dt>
+            <dt>Account</dt>
             <dd className={s.controller}>{who ? `@${who}` : "not signed on"}</dd>
           </div>
           <div>
