@@ -56,6 +56,6 @@ test("so does the search with a token", async () => {
     asked.push(...Object.values(variables));
     return Response.json({ data: { r0: { nodes: [node("a/park", "futanari"), node("a/tool", "cli")] } } });
   };
-  assert.deepEqual((await fetchDiscovery("t", ["cli"])).repos.map((r) => r.nameWithOwner), ["a/tool"]);
+  assert.deepEqual((await fetchDiscovery("t", ["cli"])).map((r) => r.nameWithOwner), ["a/tool"]);
   assert.match(asked.find((q) => q.includes("topic:cli")) ?? "", /stars:26\.\.2999 .*sort:stars-desc/);
 });

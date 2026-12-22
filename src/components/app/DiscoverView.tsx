@@ -7,7 +7,7 @@ import { PrintText } from "@/components/print/PrintText";
 import { Callsign } from "@/components/kit/Kit";
 import { compactStars } from "@/lib/format";
 import { assignCodes } from "@/lib/carriers";
-import { fetchDiscovery, fetchTopicPublic, type FirstIssue, type FoundRepoGql } from "@/lib/github";
+import { fetchDiscovery, fetchFirstIssues, fetchTopicPublic, type FirstIssue, type FoundRepoGql } from "@/lib/github";
 import type { Discovery, FirstIssues } from "@/lib/programs";
 import { sampleFirstIssues, sampleWatched } from "@/lib/sample-board";
 import { toggleShortlist, unwatchIssue, useAuth, useMeta, useSettings, watchIssue } from "@/lib/store";
@@ -34,13 +34,19 @@ function fromGql(r: FoundRepoGql & { matched: string[] }): Repo {
   };
 }
 
+const LIMITED = "GitHub search is rate-limiting right now; try again in a minute.";
+
 export function DiscoverView() {
   const { mode } = useBoard();
   const auth = useAuth();
   const { interests } = useSettings();
   const meta = useMeta();
   const reqKey = `${interests.join(",")}|${mode}|${auth?.token ?? ""}`;
-  const [result, setResult] = useState<{ key: string; repos: Repo[]; issues: FirstIssue[]; error: string | null } | null>(null);
+  const [result, setResult] = useState<{ key: string; repos: Repo[]; error: string | null } | null>(null);
+  const known = interests.filter(isLanguage);
+  const langs = (known.length ? known : ["typescript", "python"]).slice(0, 3).join(",");
+  const issuesKey = `${langs}|${mode}|${auth?.token ?? ""}`;
+  const [checked, setChecked] = useState<{ key: string; issues: FirstIssue[]; issuesAt: string | null; error: string | null } | null>(null);
 
   useEffect(() => {
     if (!interests.length || mode === "none") return;
@@ -48,21 +54,15 @@ export function DiscoverView() {
     const run = async () => {
       try {
         if (mode === "live" && auth) {
-          const d = await fetchDiscovery(auth.token, interests);
-          if (alive) setResult({ key: reqKey, repos: d.repos.map(fromGql), issues: d.issues, error: null });
+          const repos = await fetchDiscovery(auth.token, interests);
+          if (alive) setResult({ key: reqKey, repos: repos.map(fromGql), error: null });
         } else {
           // Topics Spool's server knows go through it, cached for an hour. Any other goes straight to GitHub on this browser's own allowance.
-          const langs = interests.filter(isLanguage);
           const asked = interests.slice(0, 4);
           const served = asked.filter((t) => SERVER_TOPICS.has(t));
           const own = asked.filter((t) => !SERVER_TOPICS.has(t));
-          const [d, fi, extra] = await Promise.all([
+          const [d, extra] = await Promise.all([
             served.length ? fetch(`/api/discover?topics=${encodeURIComponent(served.join(","))}`).then((r) => r.json() as Promise<Discovery>) : null,
-            mode === "sample"
-              ? null
-              : fetch(`/api/first-issues?langs=${encodeURIComponent((langs.length ? langs : ["typescript", "python"]).slice(0, 3).join(","))}`).then(
-                  (r) => r.json() as Promise<FirstIssues>,
-                ),
             Promise.allSettled(own.map((t) => fetchTopicPublic(t))),
           ]);
           if (!alive) return;
@@ -74,18 +74,11 @@ export function DiscoverView() {
               .sort((a, b) => b.stars - a.stars)
               .slice(0, 10)
               .map((r) => ({ ...r, matched: interests.filter((i) => r.topics.includes(i) || r.language?.toLowerCase() === i) })),
-            issues: fi ? (fi.issues ?? []) : sampleFirstIssues(),
-            error:
-              d?.live === false || fi?.live === false
-                ? "GitHub search is rate-limiting right now; try again in a minute."
-                : refused
-                  ? (refused.reason as Error).message
-                  : null,
+            error: d?.live === false ? LIMITED : refused ? (refused.reason as Error).message : null,
           });
         }
       } catch (e) {
-        if (alive)
-          setResult((prev) => ({ key: reqKey, repos: prev?.repos ?? [], issues: prev?.issues ?? [], error: e instanceof Error ? e.message : "Search failed." }));
+        if (alive) setResult((prev) => ({ key: reqKey, repos: prev?.repos ?? [], error: e instanceof Error ? e.message : "Search failed." }));
       }
     };
     void run();
@@ -95,11 +88,37 @@ export function DiscoverView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reqKey]);
 
+  // Apart from the repos, because checking every issue takes about ten seconds.
+  const wanted = interests.length > 0 && mode !== "none" && mode !== "sample";
+  useEffect(() => {
+    if (!wanted) return;
+    let alive = true;
+    const run = async () => {
+      try {
+        const d =
+          mode === "live" && auth
+            ? { ...(await fetchFirstIssues(auth.token, langs.split(","))), live: true }
+            : ((await fetch(`/api/first-issues?langs=${encodeURIComponent(langs)}`).then((r) => r.json())) as FirstIssues);
+        if (alive) setChecked({ key: issuesKey, issues: d.issues ?? [], issuesAt: d.fetchedAt, error: d.live ? null : LIMITED });
+      } catch (e) {
+        if (alive) setChecked({ key: issuesKey, issues: [], issuesAt: null, error: e instanceof Error ? e.message : "Search failed." });
+      }
+    };
+    void run();
+    return () => {
+      alive = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [issuesKey, wanted]);
+
   const loading = interests.length > 0 && result?.key !== reqKey;
   const empty = !interests.length;
   const repos = useMemo<Repo[] | null>(() => (empty ? [] : (result?.repos ?? null)), [empty, result]);
-  const issues = useMemo<FirstIssue[] | null>(() => (empty ? [] : (result?.issues ?? null)), [empty, result]);
-  const error = result?.key === reqKey ? result.error : null;
+  const check = checked?.key === issuesKey ? checked : null;
+  const issues = useMemo<FirstIssue[] | null>(() => (empty ? [] : mode === "sample" ? sampleFirstIssues() : (check?.issues ?? null)), [empty, mode, check]);
+  const issuesError = check?.error ?? null;
+  const issuesAt = issues?.length && check?.issuesAt ? new Date(check.issuesAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : null;
+  const error = (result?.key === reqKey ? result.error : null) ?? issuesError;
 
   const shortlist = useMemo(() => Object.values(meta.shortlist).sort((a, b) => b.addedAt.localeCompare(a.addedAt)), [meta.shortlist]);
   const codes = useMemo(
@@ -119,8 +138,8 @@ export function DiscoverView() {
         <div>
           <h1 className={p.h1}>Discover</h1>
           <p className={p.lede}>
-            Young repos picking up stars in your languages and topics, and good first issues nobody has claimed. Watch an issue you might
-            take, and save repos worth a look to your shortlist.
+            Young repos in your languages and topics, and good first issues with no sign that anyone has started. Watch an issue you
+            might take, and save repos worth a look to your shortlist.
           </p>
         </div>
       </div>
@@ -202,16 +221,23 @@ export function DiscoverView() {
           <div className={p.panelHead}>
             <div>
               <h2>Good first issues</h2>
-              <p>Unassigned, opened in the last 45 days, in repos with 30+ stars{mode === "guest" ? ". Refreshed hourly for guests" : ""}</p>
+              {mode === "sample" ? (
+                <p>Invented issues that show how the list looks.</p>
+              ) : (
+                <p>
+                  Opened in the last 90 days, in active repos with 30 stars or more.
+                  {issuesAt && ` When Spool checked at ${issuesAt} each had no assignee, no linked pull request and no comment from outside the project.`}
+                </p>
+              )}
             </div>
             {mode === "sample" ? <span className={p.tag}>Sample data</span> : <span className={`${p.tag} ${p.tagLive}`}>Live from GitHub</span>}
           </div>
           {!issues ? (
             <div className={p.loading}>
-              <span className="shimmer">Searching GitHub…</span>
+              <span className="shimmer">Checking issues on GitHub. This takes about 10 seconds.</span>
             </div>
           ) : issues.length === 0 ? (
-            <p className={p.empty}>No unclaimed good first issues in your languages right now.</p>
+            !issuesError && <p className={p.empty}>{empty ? "Add an interest to start." : "No good first issue in your languages passed the check just now. Try another language."}</p>
           ) : (
             <ul className={p.list}>
               {issues.map((i) => (

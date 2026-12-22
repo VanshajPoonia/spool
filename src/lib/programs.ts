@@ -2,7 +2,7 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { feedPosts, parseLfxTimeline, pickNews, unescapeHtml, type LfxMilestone, type NewsPost } from "./feeds";
 import type { FirstIssue } from "./github";
-import { pickFirstIssues } from "./first-issues";
+import { findFirstIssues, firstIssueQueries, firstIssueRepos, pickFirstIssues } from "./first-issues";
 import { newestList } from "./gsoc";
 import { topicQualifier } from "./topics";
 import { isAdult, youngRepos } from "./young";
@@ -520,24 +520,12 @@ export async function discover(topics: string[]): Promise<Discovery> {
 
 /* ---------- good first issues for guests (server search, cached per language) ---------- */
 
-type SearchIssue = {
-  node_id: string;
-  number: number;
-  title: string;
-  html_url: string;
-  created_at: string;
-  comments: number;
-  repository_url: string;
-};
-
-function ghHeaders() {
-  const headers: Record<string, string> = { ...UA, Accept: "application/vnd.github+json" };
-  if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-  return headers;
-}
+type SearchRepo = { full_name: string; stargazers_count: number; language: string | null };
+type SearchIssue = { node_id: string; number: number; title: string; html_url: string; created_at: string; comments: number; repository_url: string };
 
 // Only with the server token. REST search hits GitHub's secondary limit after about 8 quick calls; GraphQL search doesn't.
-async function gql<T>(query: string, variables: Record<string, string>): Promise<T> {
+// `whole` refuses an answer that came back in part, with errors beside the data.
+async function gql<T>(query: string, variables: Record<string, string>, whole = false): Promise<T> {
   const res = await fetch("https://api.github.com/graphql", {
     method: "POST",
     headers: { ...UA, Authorization: `Bearer ${process.env.GITHUB_TOKEN}`, "Content-Type": "application/json" },
@@ -546,70 +534,63 @@ async function gql<T>(query: string, variables: Record<string, string>): Promise
   });
   if (!res.ok) throw new Error(`graphql ${res.status}`);
   const json = (await res.json()) as { data?: T; errors?: { message: string }[] };
-  if (!json.data) throw new Error(json.errors?.[0]?.message ?? "graphql returned no data");
+  if (!json.data || (whole && json.errors?.length)) throw new Error(json.errors?.[0]?.message ?? "graphql returned no data");
   return json.data;
 }
 
-/*
- * Same rules as the signed-in search: unassigned, opened in the last 45 days, repo with 30+ stars.
- * Issue search can't filter by stars, so one repository search with repo: qualifiers looks them up.
- * Sorted by activity, not age: by age, one repo bulk-filing issues can fill the whole page.
- * Throws on failure so a rate-limited answer isn't cached for an hour.
- */
-async function firstIssuesFor(lang: string, sinceDay: string): Promise<FirstIssue[]> {
-  "use cache";
-  cacheLife("hours");
-  const q = `is:issue is:open label:"good first issue" no:assignee language:${lang} created:>${sinceDay}`;
-  // GraphQL brings each repo's stars with the issue, so one call instead of up to four searches.
-  if (process.env.GITHUB_TOKEN) {
-    const data = await gql<{ search: { nodes: FirstIssue[] } }>(
-      `query($q: String!) { search(query: $q, type: ISSUE, first: 40) { nodes { ... on Issue {
-        id number title url createdAt comments { totalCount } repository { nameWithOwner stargazerCount primaryLanguage { name } }
-      } } } }`,
-      { q: `${q} sort:interactions-desc` },
-    );
-    return data.search.nodes.filter((i) => i?.id);
-  }
-  const res = await get(`https://api.github.com/search/issues?q=${encodeURIComponent(q)}&sort=interactions&order=desc&per_page=40`, ghHeaders());
-  if (!res.ok) throw new Error(`issue search ${res.status}`);
-  const items = ((await res.json()) as { items: SearchIssue[] }).items;
-  // Look up the 21 newest repos at most: three searches, inside the 10 a minute GitHub allows without a token.
-  const repos = [...new Set(items.map((i) => i.repository_url.replace("https://api.github.com/repos/", "")))].slice(0, 21);
-  const info = new Map<string, { stars: number; language: string | null }>();
-  // Search queries cap at 256 characters, so look repos up a handful at a time.
-  for (let i = 0; i < repos.length; i += 7) {
-    const rq = repos
-      .slice(i, i + 7)
-      .map((r) => `repo:${r}`)
-      .join(" ");
-    const rr = await get(`https://api.github.com/search/repositories?q=${encodeURIComponent(rq)}&per_page=10`, ghHeaders());
-    if (!rr.ok) throw new Error(`repo search ${rr.status}`);
-    for (const r of ((await rr.json()) as { items: { full_name: string; stargazers_count: number; language: string | null }[] }).items) {
-      info.set(r.full_name.toLowerCase(), { stars: r.stargazers_count, language: r.language });
-    }
-  }
-  const out: FirstIssue[] = [];
-  for (const i of items) {
-    const full = i.repository_url.replace("https://api.github.com/repos/", "");
-    const r = info.get(full.toLowerCase());
-    if (!r || r.stars < 30) continue;
-    out.push({
+/* One public search without a token. GitHub allows ten a minute. */
+async function restSearch<T>(path: string): Promise<T[]> {
+  const res = await get(`https://api.github.com/search/${path}`, { ...UA, Accept: "application/vnd.github+json" });
+  if (!res.ok) throw new Error(`${path.split("?")[0]} search ${res.status}`);
+  return ((await res.json()) as { items: T[] }).items;
+}
+
+/* The same search without a token: 14 repos, and only issues with no comments, because nobody asked in those. */
+async function firstIssuesRest(lang: string, now: number): Promise<FirstIssue[]> {
+  const repos = await restSearch<SearchRepo>(`repositories?q=${encodeURIComponent(firstIssueRepos(lang, now))}&sort=updated&order=desc&per_page=14`);
+  const info = new Map(repos.map((r) => [r.full_name.toLowerCase(), r]));
+  // Two searches at most, so three languages stay inside the ten a minute.
+  const queries = firstIssueQueries(repos.map((r) => r.full_name), "0", now).slice(0, 2);
+  const found = await Promise.all(queries.map((q) => restSearch<SearchIssue>(`issues?q=${encodeURIComponent(q)}&per_page=30`)));
+  return found.flat().flatMap((i) => {
+    const r = info.get(i.repository_url.replace("https://api.github.com/repos/", "").toLowerCase());
+    if (!r) return [];
+    return {
       id: i.node_id,
       number: i.number,
       title: i.title,
       url: i.html_url,
       createdAt: i.created_at,
       comments: { totalCount: i.comments },
-      repository: { nameWithOwner: full, stargazerCount: r.stars, primaryLanguage: r.language ? { name: r.language } : null },
-    });
+      repository: { nameWithOwner: r.full_name, stargazerCount: r.stargazers_count, primaryLanguage: r.language ? { name: r.language } : null },
+    };
+  });
+}
+
+/* Throws on failure, so a refused or partial answer is never cached. */
+async function firstIssuesFor(lang: string): Promise<{ issues: FirstIssue[]; at: string }> {
+  "use cache";
+  // An hour at the very most. The default keeps a quiet site's list for a day, and by then someone has asked.
+  cacheLife({ stale: 300, revalidate: 900, expire: 3600 });
+  const now = Date.now();
+  const at = new Date(now).toISOString();
+  if (process.env.GITHUB_TOKEN) {
+    try {
+      return { issues: await findFirstIssues((query, vars) => gql(query, vars, true), lang, now), at };
+    } catch (e) {
+      // A token that ran out is refused with a 401, and the public search still works.
+      if (!(e instanceof Error && e.message === "graphql 401")) throw e;
+    }
   }
-  return out;
+  return { issues: await firstIssuesRest(lang, now), at };
 }
 
 export type FirstIssues = { issues: FirstIssue[]; live: boolean; fetchedAt: string };
 
 export async function firstIssues(langs: string[]): Promise<FirstIssues> {
-  const since = new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10);
-  const results = await Promise.all(langs.slice(0, 3).map((l) => firstIssuesFor(l, since).catch(() => null)));
-  return { issues: pickFirstIssues(results.map((r) => r ?? [])), live: results.some((r) => r !== null), fetchedAt: new Date().toISOString() };
+  const results = await Promise.all(langs.slice(0, 3).map((l) => firstIssuesFor(l).catch(() => null)));
+  const lists = results.filter((r) => r !== null);
+  // The oldest check, so the time on screen is true of every issue.
+  const at = lists.map((l) => l.at).sort()[0] ?? new Date().toISOString();
+  return { issues: pickFirstIssues(lists.map((l) => l.issues)), live: lists.length > 0, fetchedAt: at };
 }

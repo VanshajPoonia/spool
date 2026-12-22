@@ -6,10 +6,10 @@
 
 import { noteUsage, readUsage, windowLeft, type Who } from "./store";
 import { checkNotes, type RawContext } from "./checks";
-import { pickFirstIssues } from "./first-issues";
+import { findFirstIssues, pickFirstIssues } from "./first-issues";
 import { freeScanQuery, newIssuesQuery, toFollowIssue, type Follow, type FollowIssue, type RawFollowIssue } from "./follow";
 import { summarize, type RawRepoCheck, type RepoCheck } from "./outsider";
-import { isLanguage, topicQualifier } from "./topics";
+import { topicQualifier } from "./topics";
 import type { LogPr } from "./logbook";
 import type { FoundRepo } from "./programs";
 import { ASKS, type WatchedIssue } from "./watch";
@@ -65,7 +65,8 @@ export async function verifyToken(token: string) {
   return { login: u.login, name: u.name, avatar: u.avatar_url, scopes };
 }
 
-export async function gql<T>(token: string, query: string, variables: Record<string, unknown> = {}): Promise<T> {
+/** `whole` refuses an answer that came back in part, with errors beside the data. */
+export async function gql<T>(token: string, query: string, variables: Record<string, unknown> = {}, whole = false): Promise<T> {
   let res: Response;
   try {
     res = await fetch(`${API}/graphql`, {
@@ -79,7 +80,7 @@ export async function gql<T>(token: string, query: string, variables: Record<str
   noteRate(res, "token");
   if (!res.ok) throw new GitHubError(explain(res.status, `GitHub answered ${res.status}.`), res.status);
   const json = (await res.json()) as { data?: T; errors?: { message: string }[] };
-  if (!json.data) throw new GitHubError(json.errors?.[0]?.message ?? "GitHub returned no data.");
+  if (!json.data || (whole && json.errors?.length)) throw new GitHubError(json.errors?.[0]?.message ?? "GitHub returned no data.");
   return json.data;
 }
 
@@ -619,32 +620,25 @@ export type FirstIssue = {
   repository: { nameWithOwner: string; stargazerCount: number; primaryLanguage: { name: string } | null };
 };
 
+/** Young repos for your interests, the ones that match the most of them first. */
 export async function fetchDiscovery(token: string, interests: string[]) {
   const since = new Date(Date.now() - 150 * 86400000).toISOString().slice(0, 10);
-  const issueSince = new Date(Date.now() - 45 * 86400000).toISOString().slice(0, 10);
   const picked = interests.slice(0, 6);
-  const langs = picked.filter(isLanguage);
   const parts: string[] = [];
   const vars: Record<string, string> = {};
   picked.forEach((t, i) => {
     vars[`r${i}`] = `${youngRepos(topicQualifier(t), since)} sort:stars-desc`;
     parts.push(`r${i}: search(query: $r${i}, type: REPOSITORY, first: 12) { nodes { ... on Repository { nameWithOwner description url stargazerCount createdAt primaryLanguage { name color } repositoryTopics(first: 20) { nodes { topic { name } } } } } }`);
   });
-  const issueLangs = langs.length ? langs : ["typescript", "python"];
-  issueLangs.slice(0, 3).forEach((l, i) => {
-    // By activity, not age: by age, one repo bulk-filing issues can fill the whole page.
-    vars[`g${i}`] = `is:issue is:open label:"good first issue" no:assignee language:${l} created:>${issueSince} sort:interactions-desc`;
-    parts.push(`g${i}: search(query: $g${i}, type: ISSUE, first: 30) { nodes { ... on Issue { id number title url createdAt comments { totalCount } repository { nameWithOwner stargazerCount primaryLanguage { name } } } } }`);
-  });
   const decl = Object.keys(vars)
     .map((k) => `$${k}: String!`)
     .join(", ");
   const query = `query Discover(${decl}) { ${parts.join("\n")} }`;
-  const data = await gql<Record<string, { nodes: (FoundRepoGql | FirstIssue)[] }>>(token, query, vars);
+  const data = await gql<Record<string, { nodes: FoundRepoGql[] }>>(token, query, vars);
 
   const repos = new Map<string, FoundRepoGql & { matched: string[] }>();
   picked.forEach((t, i) => {
-    const found = ((data[`r${i}`]?.nodes ?? []) as FoundRepoGql[]).filter(
+    const found = (data[`r${i}`]?.nodes ?? []).filter(
       (r) => r?.nameWithOwner && !isAdult({ full: r.nameWithOwner, description: r.description ?? "", topics: r.repositoryTopics.nodes.map((n) => n.topic.name) }),
     );
     for (const r of found.slice(0, 8)) {
@@ -653,11 +647,14 @@ export async function fetchDiscovery(token: string, interests: string[]) {
       else repos.set(r.nameWithOwner, { ...r, matched: [t] });
     }
   });
-  return {
-    repos: [...repos.values()].sort((a, b) => b.matched.length - a.matched.length || b.stargazerCount - a.stargazerCount),
-    issues: pickFirstIssues(issueLangs.slice(0, 3).map((_, i) => (data[`g${i}`]?.nodes ?? []) as FirstIssue[])),
-    fetchedAt: new Date().toISOString(),
-  };
+  return [...repos.values()].sort((a, b) => b.matched.length - a.matched.length || b.stargazerCount - a.stargazerCount);
+}
+
+/** Good first issues on your own token, by the same rule the server uses for guests. Three languages at most, to stay inside GitHub's limits. */
+export async function fetchFirstIssues(token: string, langs: string[]) {
+  const now = Date.now();
+  const lists = await Promise.all(langs.slice(0, 3).map((l) => findFirstIssues((query, vars) => gql(token, query, vars, true), l, now)));
+  return { issues: pickFirstIssues(lists), fetchedAt: new Date(now).toISOString() };
 }
 
 type RestRepo = { full_name: string; description: string | null; stargazers_count: number; language: string | null; created_at: string; html_url: string; topics?: string[] };
