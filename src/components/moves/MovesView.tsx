@@ -8,6 +8,7 @@ import { PrintText } from "@/components/print/PrintText";
 import { ago } from "@/lib/classify";
 import { FACES } from "@/lib/faces";
 import { GitHubError, parseLogin } from "@/lib/github";
+import { movesReminder, saveIcs } from "@/lib/ics";
 import { nextMoves, sinceLine, type Move } from "@/lib/moves";
 import { paceLine, type Pace } from "@/lib/pace";
 import { fetchPaces, fetchPublicBoard, type PublicBoard } from "@/lib/public-board";
@@ -243,9 +244,12 @@ function Result({ board, earlier, out, now, retry, headline, heading }: ResultPr
         {board.total === 0 ? (
           <StripLink href="/board/discover">Find a first issue</StripLink>
         ) : (
-          <StripLink href="/#connect" variant="quiet">
-            See every thread with a token
-          </StripLink>
+          <>
+            <StripButton onClick={() => saveIcs(movesReminder(board.login), "spool-three-moves.ics")}>Remind me on weekdays</StripButton>
+            <StripLink href="/#connect" variant="quiet">
+              See every thread with a token
+            </StripLink>
+          </>
         )}
         <StripButton variant="quiet" onClick={retry}>
           Check again
@@ -253,7 +257,10 @@ function Result({ board, earlier, out, now, retry, headline, heading }: ResultPr
       </div>
       <p className={s.facts}>
         Public pull requests on other people&rsquo;s repos, read from GitHub{" "}
-        {ago(board.at, now) === "now" ? "just now" : `${ago(board.at, now)} ago`}. Bookmark this page to come back to it.
+        {ago(board.at, now) === "now" ? "just now" : `${ago(board.at, now)} ago`}.{" "}
+        {board.total === 0
+          ? "Bookmark this page to come back to it."
+          : "The reminder is a calendar file that repeats on weekdays at 9:00. Open or import it to add it."}
       </p>
     </section>
   );

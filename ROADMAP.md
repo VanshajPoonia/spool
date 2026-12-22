@@ -53,7 +53,7 @@ Lives in `components/landing/Pickup.tsx` (the new section after Stalled), `Tour.
 - [x] "The same bay on your phone": a phone drawn at 390 pixels with Today folded to a line, follows on two lines and Search in the top bar. Today folds and the search filters as you type. Send feedback sits under it
 
 ### Phase 12: Three moves
-Lives in `app/moves/page.tsx`, `components/moves/`, `lib/public-board.ts` (the searches and thread reads), `lib/moves.ts` (what counts as a move and in what order), `lib/pace.ts` (how long outside PRs take to merge), `publicBoardStore` and `paceStore` in `lib/store.ts` and the form in `Hero.tsx`.
+Lives in `app/moves/page.tsx`, `components/moves/`, `lib/public-board.ts` (the searches and thread reads), `lib/moves.ts` (what counts as a move and in what order), `lib/pace.ts` (how long outside PRs take to merge), `publicBoardStore` and `paceStore` in `lib/store.ts`, `movesReminder` in `lib/ics.ts` and the form in `Hero.tsx`.
 
 `/moves#name` is not a public profile. Spool stores nothing about anyone and publishes nothing: the browser reads public data from GitHub and keeps the last answer for itself.
 
