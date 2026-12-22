@@ -329,7 +329,8 @@ export function Anatomy() {
                     <span className={s.cardName}>That&rsquo;s one row.</span>
                   </span>
                   <span className={s.cardText}>
-                    Your bay is every thread like it, sorted by whose move it is, with the stalled ones on top.
+                    Your bay is every thread like it, sorted by whose move it is. Stalled ones come first among those you
+                    wait on.
                   </span>
                   <StripLink href="/board?demo=1" variant="quiet" className={s.cardLink}>
                     Open the sample board

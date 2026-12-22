@@ -4,7 +4,7 @@
 
 - One list: PRs, issues, review requests and mentions from every repo you touch, wound into one place.
 - Whose move: each thread waits on you or on them.
-- Silence, counted: the days since anyone spoke, with stalled threads at the top.
+- Silence, counted: the days since anyone spoke, with stalled threads marked in red.
 - Three moves: type a GitHub username and see the three open pull requests that need you next. No token and no account.
 - Beyond your threads: fresh repos in the topics you follow, plus GSoC, YC and Product Hunt dates.
 - Read-only toward GitHub. Your token stays in this browser and is sent only to api.github.com. Spool never posts, comments or changes anything on GitHub.

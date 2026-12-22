@@ -60,8 +60,8 @@ export function Stalled() {
     <section ref={ref} id="stalled" className={sec.section} aria-labelledby="stalled-title">
       <SectionHead id="stalled-title" title="A PR nobody answers isn’t pending. It’s stalled.">
         Spool counts the days since anyone last spoke on each thread. Past your limit the count turns red and the thread
-        moves to the <strong>Stalled</strong> group at the top, with who had the last word. Drag the limit and watch the
-        line move down the list.
+        goes to the top of <strong>Their move</strong>, with who had the last word. Drag the limit and watch the line move
+        down the list.
       </SectionHead>
 
       <div className={`${sec.panel} ${s.panel}`} data-shine>
@@ -89,7 +89,7 @@ export function Stalled() {
         </div>
 
         <div ref={baysRef} className={s.bays} style={{ "--l": limit / SCALE } as React.CSSProperties}>
-          <Bay name="Stalled" which="stalled" as="div" count={<PrintText value={String(stalled.length)} length={1} label={`${stalled.length} stalled`} />} hint={`Quiet ${limit} days or more`}>
+          <Bay name="Their move, stalled" which="stalled" as="div" count={<PrintText value={String(stalled.length)} length={1} label={`${stalled.length} stalled`} />} hint={`Quiet ${limit} days or more`}>
             <ul className={s.rack}>{stalled.map((r) => strip(r, true))}</ul>
             {stalled.length === 0 && <p className={s.empty}>Nothing has been quiet that long.</p>}
           </Bay>
@@ -103,7 +103,7 @@ export function Stalled() {
           <span className={sec.tag}>Sample data</span>
           {stalled.length === 0
             ? "Nothing is past the limit."
-            : `${stalled.length} of ${ROWS.length} threads are past the limit and sit at the top of your bay.`}
+            : `${stalled.length} of ${ROWS.length} threads are past the limit.`}
         </p>
       </div>
     </section>

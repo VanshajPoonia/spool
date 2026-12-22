@@ -381,7 +381,7 @@ const FIGS = (
     {
       key: "silence",
       title: "Silence, counted",
-      body: "Days since anyone spoke sit on every row. Past your limit a thread is stalled and moves to the top.",
+      body: "Days since anyone spoke sit on every row. Past your limit a thread is stalled and its count turns red.",
       label: "Ten slabs grow day by day and the four past the dashed limit turn red, until a reply knocks the row over.",
       parts: silenceAt(GROWN),
       draw: false,
