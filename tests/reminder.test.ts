@@ -34,3 +34,9 @@ test("lines end in CRLF and stay within 75 octets, even with the longest usernam
   for (const l of ics.split("\r\n")) assert.ok(Buffer.byteLength(l) <= 75, l);
   assert.equal(line(ics, "URL"), `URL:https://spool.vanshajpoonia.com/moves#${long}`);
 });
+
+test("it rings at nine and leaves the hour free for other people to book", () => {
+  const ics = movesReminder("sample-dev", 9, new Date(2026, 11, 22, 10));
+  assert.match(ics, /\r\nTRANSP:TRANSPARENT\r\n/);
+  assert.match(ics, /BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:Three moves on GitHub\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT/);
+});

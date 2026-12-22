@@ -59,6 +59,13 @@ export function movesReminder(login: string, hour = 9, now = new Date()) {
     `DESCRIPTION:${esc(link)}`,
     // A URI, so it takes no escaping and the # stays as it is.
     `URL:${link}`,
+    // Shown as free, and with its own alert because some calendars add none.
+    "TRANSP:TRANSPARENT",
+    "BEGIN:VALARM",
+    "ACTION:DISPLAY",
+    "DESCRIPTION:Three moves on GitHub",
+    "TRIGGER:PT0M",
+    "END:VALARM",
     "END:VEVENT",
     "END:VCALENDAR",
   ];
