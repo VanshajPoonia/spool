@@ -32,6 +32,8 @@ test("only followed program dates, and LFX opens and closes", () => {
   } as Programs;
   const now = Date.parse("2027-01-20T12:00:00Z");
   assert.deepEqual(programDeadlines(data, [], now), []);
+  // Settings saved before Hacktoberfest left still hold its key.
+  assert.deepEqual(programDeadlines(data, ["hacktoberfest"], now), []);
   const keys = programDeadlines(data, ["lfx:apply", "yc"], now).map((d) => d.key);
   assert.deepEqual(keys, ["lfx:2027-01:apply:start", "lfx:2027-01:apply:end"]);
 });

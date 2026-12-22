@@ -1,5 +1,5 @@
 import type { OrgPlan } from "./orgs";
-import { gsocStations, hacktoberfest, ycDeadline } from "./program-dates";
+import { gsocStations, ycDeadline } from "./program-dates";
 import type { Programs } from "./programs";
 
 /*
@@ -12,7 +12,6 @@ export type Deadline = { key: string; label: string; date: string; detail: strin
 /** Programs you can follow in Settings. GSoC milestones keep the program API's names year to year. */
 export const PROGRAMS: [string, string][] = [
   ["yc", "Y Combinator application deadline"],
-  ["hacktoberfest", "Hacktoberfest start and end"],
   ["gsoc:org_application_start", "GSoC: orgs apply"],
   ["gsoc:org_announce_public", "GSoC: orgs announced"],
   ["gsoc:contributor_proposals_open", "GSoC: proposals open"],
@@ -31,11 +30,6 @@ export function programDeadlines(data: Programs, follow: string[], now: number):
   if (want.has("yc") && data.yc && !data.yc.afterDeadline) {
     const d = ycDeadline(data.yc, now);
     if (d) out.push({ key: "yc", label: `YC ${data.yc.batch} applications close`, date: d.toISOString(), detail: `Decisions ${data.yc.decisions}`, href: data.yc.applyUrl });
-  }
-  if (want.has("hacktoberfest")) {
-    const h = hacktoberfest(now);
-    const date = new Date(h.year, 9, h.live ? 31 : 1, h.live ? 23 : 0, h.live ? 59 : 0).toISOString();
-    out.push({ key: `hacktoberfest:${h.live ? "end" : "start"}`, label: `Hacktoberfest ${h.year} ${h.live ? "ends" : "starts"}`, date, detail: "", href: "https://hacktoberfest.com" });
   }
   // LFX dates are calendar days; noon UTC lands on the same day in almost every time zone.
   for (const term of data.lfx ?? []) {

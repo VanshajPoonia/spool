@@ -7,7 +7,7 @@ import { PrintText } from "@/components/print/PrintText";
 import { FACES } from "@/lib/faces";
 import type { Programs as ProgramsData } from "@/lib/programs";
 import { fmtDate, useNow } from "@/lib/time";
-import { daysUntil, gsocNext, gsocPhase, hacktoberfest, ycClosed, ycDeadline } from "@/lib/program-dates";
+import { contributorDates, daysUntil, gsocNext, gsocPhase, type ProgramDates, ycClosed, ycDeadline } from "@/lib/program-dates";
 import { LiveTag } from "./LiveTag";
 import { useSectionFace } from "./mood";
 import { SectionHead } from "./SectionHead";
@@ -43,7 +43,7 @@ function DaysBox({ days }: { days: number | null }) {
   );
 }
 
-export function Programs({ data }: { data: ProgramsData }) {
+export function Programs({ data, dates }: { data: ProgramsData; dates: ProgramDates }) {
   const ref = useRef<HTMLElement>(null);
   const now = useNow();
   useSectionFace(ref, FACES.stars);
@@ -53,7 +53,7 @@ export function Programs({ data }: { data: ProgramsData }) {
   const yc = data.yc;
   const ycDay = yc && now ? ycDeadline(yc, now) : null;
   const closed = !!yc && ycClosed(yc, now);
-  const hf = now ? hacktoberfest(now) : null;
+  const lfx = contributorDates(dates, now ?? Date.parse(dates.at)).find((x) => x.program === "LFX Mentorship");
   const [feed, setFeed] = useState<"programs" | "launches">("programs");
   const items =
     feed === "programs"
@@ -81,16 +81,18 @@ export function Programs({ data }: { data: ProgramsData }) {
       ),
     });
   }
-  entries.push({
-    id: "hf",
-    code: "HF",
-    program: `Hacktoberfest ${hf?.year ?? ""}`.trim(),
-    href: "https://hacktoberfest.com",
-    event: hf?.live ? `Hacktoberfest ${hf.year} ends` : `Hacktoberfest ${hf?.year ?? ""} starts`.trim(),
-    days: hf ? hf.days : null,
-    date: hf?.live ? "October 31" : "October 1",
-    detail: "Spool counts the PRs you open in October and which ones merge.",
-  });
+  if (lfx) {
+    entries.push({
+      id: "lfx",
+      code: "LF",
+      program: "LFX Mentorship",
+      href: "https://mentorship.lfx.linuxfoundation.org/",
+      event: lfx.text,
+      days: now ? daysUntil(lfx.date, now) : null,
+      date: fmtDate(lfx.date, true),
+      detail: "Paid, with CNCF and other Linux Foundation projects.",
+    });
+  }
   if (g) {
     entries.push({
       id: "gsoc",
@@ -109,9 +111,9 @@ export function Programs({ data }: { data: ProgramsData }) {
   return (
     <section ref={ref} id="programs" className={sec.section} aria-labelledby="programs-title">
       <SectionHead id="programs-title" title="Deadlines and news, in one place.">
-        The dates open source people plan around: Y Combinator&rsquo;s application deadline, Hacktoberfest and each Google
-        Summer of Code milestone, counted down from today. Beside them, news from the programs and what just launched on
-        Product Hunt. All of it is live and refreshed every few hours.
+        The dates contributors plan around: LFX Mentorship applications, each Google Summer of Code milestone and Y
+        Combinator&rsquo;s application deadline, counted down from today. Beside them, news from the programs and what just
+        launched on Product Hunt. Every date is read from its source.
       </SectionHead>
 
       <div className={s.layout}>

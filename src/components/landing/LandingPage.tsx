@@ -42,10 +42,10 @@ export async function LandingPage({ variant }: { variant: Variant }) {
         <Chapter
           id="beyond"
           title="Beyond your threads."
-          rest="Fresh repos in the topics you follow, the deadlines open source plans around, and Google Summer of Code, stop by stop. All of it live."
+          rest="Fresh repos in the topics you follow, the deadlines open source plans around, and Google Summer of Code, stop by stop. Read live from their sources."
         >
           <Inbound initial={repos} />
-          <Programs data={programs} />
+          <Programs data={programs} dates={dates} />
           <Gsoc data={programs.gsoc} fetchedAt={programs.fetchedAt} />
         </Chapter>
         <Phone />

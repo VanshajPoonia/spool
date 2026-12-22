@@ -108,15 +108,3 @@ export function dateLine(x: ContributorDate, now: number | null) {
   const days = now ? daysUntil(x.date, now) : null;
   return `${x.text} ${fmtDate(x.date)}${days === null ? "" : `, in ${days} ${days === 1 ? "day" : "days"}`}`;
 }
-
-export function hacktoberfest(now: number) {
-  const d = new Date(now);
-  const y = d.getFullYear();
-  const start = new Date(y, 9, 1);
-  const end = new Date(y, 9, 31, 23, 59);
-  if (now >= start.getTime() && now <= end.getTime()) {
-    return { year: y, live: true, days: Math.ceil((end.getTime() - now) / DAY) };
-  }
-  const nextStart = now < start.getTime() ? start : new Date(y + 1, 9, 1);
-  return { year: nextStart.getFullYear(), live: false, days: Math.ceil((nextStart.getTime() - now) / DAY) };
-}

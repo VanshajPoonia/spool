@@ -6,7 +6,7 @@ import { ArrowRight, ArrowUpRight } from "lucide-react";
 import { PrintText } from "@/components/print/PrintText";
 import { fetchOctober, fetchOctoberPublic, parseLogin, type OctoberPr } from "@/lib/github";
 import { orgList } from "@/lib/gsoc";
-import { daysUntil, gsocNext, gsocPhase, gsocStations, hacktoberfest, orgsOutText, ycClosed, ycDeadline } from "@/lib/program-dates";
+import { contributorDates, daysUntil, gsocNext, gsocPhase, gsocStations, orgsOutText, programDates, ycClosed, ycDeadline } from "@/lib/program-dates";
 import { CATALOG } from "@/lib/catalog";
 import { matchOrg, tagMatches, words } from "@/lib/interests";
 import type { Programs } from "@/lib/programs";
@@ -82,7 +82,7 @@ export function ProgramsView({ data }: { data: Programs }) {
   const list = g && orgList(g);
   const orgLine = !g ? "" : list === "out" ? `${g.orgCount} organisations` : list === "earlier" ? orgsOutText(g, now ?? Date.parse(data.fetchedAt)) : "The organisation list didn’t answer just now.";
   const yc = data.yc;
-  const hf = now ? hacktoberfest(now) : null;
+  const lfx = contributorDates(programDates(data), now ?? Date.parse(data.fetchedAt)).find((x) => x.program === "LFX Mentorship");
   const next = g && now ? gsocNext(g, now) : null;
   const ycDay = yc && now ? ycDeadline(yc, now) : null;
   const closed = !!yc && ycClosed(yc, now);
@@ -178,10 +178,10 @@ export function ProgramsView({ data }: { data: Programs }) {
           href="https://summerofcode.withgoogle.com"
         />
         <Countdown
-          label={`Hacktoberfest ${hf?.year ?? ""}`}
-          days={hf?.days ?? null}
-          sub={hf?.live ? "left, ends Oct 31" : "until it starts Oct 1"}
-          href="https://hacktoberfest.com"
+          label={lfx?.text ?? "LFX Mentorship"}
+          days={lfx && now ? daysUntil(lfx.date, now) : null}
+          sub={lfx ? `on ${fmtDate(lfx.date, true)}` : "next term not announced yet"}
+          href="https://mentorship.lfx.linuxfoundation.org/"
         />
       </div>
 
@@ -267,7 +267,7 @@ export function ProgramsView({ data }: { data: Programs }) {
                 <h2>Your October{octYear ? ` ${octYear}` : ""}</h2>
                 <p>
                   {mode === "guest" ? "Public PRs you opened that month" : "PRs you opened that month"}
-                  {mode === "sample" ? " (sample data)" : ""}. Spool counts them; what qualifies is up to Hacktoberfest&rsquo;s rules.
+                  {mode === "sample" ? " (sample data)" : ""}.
                 </p>
               </div>
             </div>
