@@ -80,7 +80,7 @@ export async function gql<T>(token: string, query: string, variables: Record<str
     });
   } catch {
     // A 502 for a slow query carries no CORS header, so a browser only sees the connection break.
-    throw new GitHubError("Couldn't reach api.github.com. Check your connection and try again.", NO_ANSWER);
+    throw new GitHubError("GitHub didn't answer. Check your connection or try again in a minute.", NO_ANSWER);
   }
   noteRate(res, "token");
   if (!res.ok) throw new GitHubError(explain(res.status, `GitHub answered ${res.status}.`), res.status);
@@ -231,15 +231,17 @@ export const SOURCE_WORDS: Record<Source, string> = {
   discussions: "discussions",
 };
 
-/* Searches run as four small parallel requests. */
+/* Searches run as five small parallel requests. */
 const GROUPS: Source[][] = [
   ["mine"],
   ["recent"],
   ["myIssues", "review", "assigned"],
-  ["mentions", "commented", "incoming", "discussions"],
+  ["mentions", "commented"],
+  ["incoming", "discussions"],
 ];
 
-const sizeOf = (src: Source, half: boolean) => (half ? Math.ceil(SIZES[src] / 2) : SIZES[src]);
+// Only these two are halved. A thread that drops out of another search would come back later as news.
+const sizeOf = (src: Source, half: boolean) => (half && (src === "mine" || src === "recent") ? SIZES[src] / 2 : SIZES[src]);
 
 function groupQuery(group: Source[], half: boolean) {
   const vars = group.map((g) => `$${g}: String!`).join(", ");
@@ -288,10 +290,10 @@ export type BoardOptions = {
   previous?: RawBoard | null;
 };
 
-const GROUP_WORDS = ["your PRs", "recently closed PRs", "your issues, reviews and assignments", "mentions, comments and discussions"];
+const GROUP_WORDS = ["your PRs", "recently closed PRs", "your issues, reviews and assignments", "mentions and comments", "PRs on your repos and discussions"];
 const DETAIL_FRESH = 30 * 60000;
 
-/* `fn` gets true the second time, so a search can ask for half as much. */
+/* `fn` gets true the second time, so a search of your PRs can ask for half as much. */
 async function withRetry<T>(fn: (again: boolean) => Promise<T>): Promise<T> {
   try {
     return await fn(false);
@@ -386,7 +388,8 @@ export async function fetchBoard(token: string, login: string, opts: BoardOption
               half ||= again;
               return gql<{ mine: SearchBlock | null; rateLimit?: Rate }>(token, minePage(half), { q: q.mine, after });
             }).catch(() => null);
-            if (!next?.mine?.nodes.length) {
+            // The last page can come back empty when a PR was closed meanwhile.
+            if (!next?.mine || (!next.mine.nodes.length && next.mine.pageInfo?.hasNextPage)) {
               missing.push("mine");
               break;
             }

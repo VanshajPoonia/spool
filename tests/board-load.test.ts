@@ -156,6 +156,57 @@ test("someone with 106 open PRs gets them all from a GitHub that drops heavy sea
   assert.ok(Math.max(...asked) <= 20, `asked for ${Math.max(...asked)} PRs at once`);
 });
 
+/* Every search has 18 threads and answers with as many as it was asked for. `broken` requests fail first. */
+function shaky(broken: number) {
+  const seen: string[] = [];
+  globalThis.fetch = async (_url, init) => {
+    const { query, variables } = JSON.parse(String(init?.body)) as { query: string; variables: Vars };
+    if (variables.ids) return new Response(JSON.stringify({ data: { nodes: [] } }));
+    seen.push(Object.keys(variables).join());
+    if (seen.length <= broken) throw new TypeError("Failed to fetch");
+    const found = [...query.matchAll(/(\w+): search\([^)]*first: (\d+)/g)].map(([, name, first], g) => {
+      const all = Array.from({ length: 18 }, (_, i) => thread(g * 100 + i + 1 + name.length * 1000));
+      return [name, { issueCount: 18, nodes: all.slice(0, Number(first)) }];
+    });
+    return new Response(JSON.stringify({ data: { ...Object.fromEntries(found), rateLimit } }));
+  };
+  return seen;
+}
+
+test("one short break in the connection hides no review request", async () => {
+  const calm = shaky(0);
+  await fetchBoard("t", ME);
+  shaky(calm.length);
+  const board = await fetchBoard("t", ME);
+  assert.equal(board.missing, undefined);
+  assert.equal(board.nodes.filter((n) => n.sources.includes("review")).length, 18);
+});
+
+test("a refusal is not asked again", async () => {
+  let asked = 0;
+  globalThis.fetch = async () => (asked++, new Response("{}", { status: 403 }));
+  await assert.rejects(fetchBoard("t", ME), /refused/);
+  const once = asked;
+  asked = 0;
+  globalThis.fetch = async () => (asked++, new Response("{}", { status: 502 }));
+  await assert.rejects(fetchBoard("t", ME));
+  assert.equal(asked, once * 2, "and a dropped search once more");
+});
+
+test("pages after a halved one are halved from the start", async () => {
+  const asked = slowGitHub(45, 15);
+  await fetchBoard("t", ME);
+  assert.equal(asked.filter((n) => n === 20).length, 2, "one for your open PRs and one for the closed ones");
+});
+
+test("a PR closed while the pages are read is no failure", async () => {
+  fakeGitHub((v) => {
+    const page = (nodes: RawNode[], hasNextPage: boolean) => ({ data: { mine: { issueCount: 21, pageInfo: { hasNextPage, endCursor: "x" }, nodes }, rateLimit } });
+    return v.after ? page([], false) : v.mine ? page(Array.from({ length: 20 }, (_, i) => thread(i + 1)), true) : searches(v, {});
+  });
+  assert.equal((await fetchBoard("t", ME)).missing, undefined);
+});
+
 test("an empty page that promises more ends the reading", { timeout: 2000 }, async () => {
   const page = (nodes: RawNode[]) => ({ issueCount: 60, pageInfo: { hasNextPage: true, endCursor: "x" }, nodes });
   fakeGitHub((v) => (v.after ? { data: { mine: page([]), rateLimit } } : v.mine ? { data: { mine: page([thread(1)]), rateLimit } } : searches(v, {})));
