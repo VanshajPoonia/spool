@@ -4,6 +4,7 @@ import { getYcOpenSource } from "@/lib/programs";
 
 export const metadata: Metadata = {
   title: "YC open source companies · Spool",
+  description: "Open source companies from Y Combinator batches, newest first, with filters for tags and for who is hiring.",
 };
 
 export default async function YcPage() {
