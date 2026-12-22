@@ -3,6 +3,7 @@
  * node scripts/check-sources.mjs [site]   Needs Node 24, which runs the .ts rules as they are.
  */
 import { CATALOG } from "../src/lib/catalog.ts";
+import { findEnding } from "../src/lib/ended.ts";
 import { feedPosts, parseLfxTimeline } from "../src/lib/feeds.ts";
 import { GSOC_PHASES } from "../src/lib/gsoc-phases.ts";
 
@@ -13,17 +14,24 @@ const read = (url) => fetch(url, { headers: { "User-Agent": UA, "Accept-Language
 const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
 
 const failed = [];
+let passed = 0;
 // One retry after a pause, so a single dropped request isn't an alarm.
 async function check(name, run) {
   for (const last of [false, true]) {
     try {
       const note = await run();
+      passed++;
       return console.log(`ok    ${name}${note ? `: ${note}` : ""}`);
     } catch (e) {
       if (!last) await wait(10);
       else {
         failed.push(name);
         console.log(`FAIL  ${name}: ${e.message}`);
+        // Nothing has answered at all, so it is this computer that is offline.
+        if (!passed && failed.length === 3) {
+          console.log("\nThe first three sources all failed. Stopped here, because this computer looks offline.");
+          process.exit(1);
+        }
       }
     }
   }
@@ -38,8 +46,6 @@ const json = async (url) => {
 };
 const text = (html) => html.replace(/<(script|style)[\s\S]*?<\/\1>/gi, " ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
 const site = (url) => new URL(url).hostname.split(".").slice(-2).join(".");
-// Words a program uses when it is over, and Devfolio's "Ended almost 2 years ago".
-const OVER = /\b(?:(?:has|have) (?:concluded|ended|been discontinued)|(?:is|was) discontinued|ended (?:\w+ )?\d+ (?:month|year)s? ago)\b/i;
 // Wider than the rule in young.ts on purpose: this one only asks a person to look.
 const LOOK = /(?<![a-z])(?:hentai|porn\w*|nsfw|sex|sexy|nudes?|nudify|erotic|onlyfans|waifu|rule ?34|adult)(?![a-z])|成人|色情/i;
 
@@ -88,8 +94,9 @@ for (const p of CATALOG)
       if ([401, 403, 429].includes(res.status)) return `not checked, the site answered ${res.status}`;
       must(res.ok, `dead link, ${res.status}`);
       must(site(res.url) === site(url), `the link now lands on ${res.url}`);
-      const over = text(await res.text()).match(new RegExp(`.{0,60}${OVER.source}.{0,40}`, "i"));
-      must(!over, `the page says "${over?.[0].trim()}"`);
+      const end = findEnding(text(await res.text()), new Date().getFullYear());
+      must(!end?.over, `the page says "${end?.words}"`);
+      return end ? `a season ended, "${end.words}"` : undefined;
     });
 
 await check("Front page repos", async () => {
