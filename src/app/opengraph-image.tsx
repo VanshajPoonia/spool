@@ -1,10 +1,15 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { ImageResponse } from "next/og";
 
 export const alt = "Spool: the open source manager that knows whose move it is";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const C = { console: "#08090a", bay: "#0f1011", rule: "#2c2e33", ink: "#f7f8f8", ink2: "#9ca3ae", ink3: "#7d838d", move: "#f2c94c", pencil: "#eb5757" };
+const C = { console: "#08090a", ink: "#f7f8f8", ink2: "#9ca3ae", ink3: "#7d838d", move: "#f2c94c", pencil: "#eb5757" };
+
+// Read once while the site is built, so the picture stays a plain file.
+const LOGO = `data:image/png;base64,${readFileSync(join(process.cwd(), "src/app/icon.png"), "base64")}`;
 
 function Mark({ kind }: { kind: "you" | "them" | "stalled" }) {
   if (kind === "stalled") return <div style={{ width: 22, height: 22, borderRadius: 5, background: C.pencil }} />;
@@ -31,7 +36,7 @@ export default function Image() {
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", padding: 72, background: C.console, color: C.ink }}>
         <div style={{ display: "flex", alignItems: "center", gap: 18 }}>
-          <div style={{ display: "flex", padding: "6px 14px", borderRadius: 10, border: `2px solid ${C.rule}`, background: C.bay, fontSize: 28, color: C.ink2 }}>(o_o)</div>
+          <img src={LOGO} alt="" width={64} height={64} />
           <div style={{ fontSize: 40, fontWeight: 600, letterSpacing: -1 }}>Spool</div>
         </div>
         <div style={{ display: "flex", marginTop: 64, fontSize: 68, fontWeight: 600, lineHeight: 1.08, letterSpacing: -2.5, maxWidth: 1000 }}>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { Callsign, StripButton, StripLink } from "@/components/kit/Kit";
+import { Logo } from "@/components/kit/Logo";
 import { Strip } from "@/components/kit/Strip";
 import { PrintText } from "@/components/print/PrintText";
 import { ago } from "@/lib/classify";
@@ -100,8 +101,9 @@ export function MovesView() {
     <main className={s.page}>
       <header className={s.top}>
         <Link href="/" className={s.brand} aria-label="Spool, home">
-          <PrintText value={face} length={5} decorative />
+          <Logo />
           <span>Spool</span>
+          <PrintText value={face} length={5} decorative />
         </Link>
       </header>
       {/* always here, because a live region that arrives with its words already in it is often not read out */}

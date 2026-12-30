@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { KeyboardEvent, useMemo, useRef, useState } from "react";
 import { NAV } from "@/components/app/nav";
+import { Logo } from "@/components/kit/Logo";
 import { PrintText } from "@/components/print/PrintText";
 import { setPrefs, usePrefs } from "@/lib/prefs";
 import { contributorDates, type ProgramDates } from "@/lib/program-dates";
@@ -126,6 +127,7 @@ export function Footer({ dates }: { dates: ProgramDates }) {
 
       <div className={s.cols}>
         <div className={s.brand}>
+          <Logo size={40} />
           <span className={s.word}>Spool</span>
           <p>Read-only toward GitHub. Your token stays in this browser.</p>
         </div>

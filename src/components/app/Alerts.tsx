@@ -26,7 +26,7 @@ export function notifyPermission(): NotificationPermission | "unsupported" {
 function show(title: string, body: string, open?: () => void) {
   try {
     // One tag, so a newer alert replaces an older one instead of stacking.
-    const n = new Notification(title, { body, tag: "spool-board", icon: "/icon.svg" });
+    const n = new Notification(title, { body, tag: "spool-board", icon: "/icon.png" });
     n.onclick = () => {
       window.focus();
       open?.();

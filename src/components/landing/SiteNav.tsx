@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Moon, Sun, Volume2, VolumeX } from "lucide-react";
+import { Logo } from "@/components/kit/Logo";
 import { PrintText } from "@/components/print/PrintText";
 import type { Variant } from "@/lib/experiment-types";
 import { FACES } from "@/lib/faces";
@@ -75,10 +76,11 @@ export function SiteNav({ variant }: { variant: Variant }) {
   return (
     <header className={s.nav} data-scrolled={scrolled || undefined}>
       <Link href="/" className={s.brand} aria-label="Spool, home">
+        <Logo />
+        <span className={s.word}>Spool</span>
         <span className={s.face}>
           <PrintText value={face ?? FACES.calm} length={5} decorative opts={{ speed: 30 }} />
         </span>
-        <span className={s.word}>Spool</span>
       </Link>
 
       <nav className={s.links} aria-label="Primary">

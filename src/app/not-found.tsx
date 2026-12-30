@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StripLink } from "@/components/kit/Kit";
+import { Logo } from "@/components/kit/Logo";
 import s from "@/components/moves/moves.module.css";
 
 export const metadata: Metadata = {
@@ -12,6 +13,7 @@ export default function NotFound() {
     <main className={s.page}>
       <header className={s.top}>
         <Link href="/" className={s.brand} aria-label="Spool, home">
+          <Logo />
           Spool
         </Link>
       </header>

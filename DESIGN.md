@@ -300,7 +300,7 @@ The thread kinds (CSS custom properties keep their earlier names, `--strip-pr` a
 - **Title** (500, 14px, 1.35): row titles; 13.5px in small rows and group names, 15px in large rows and plate titles, clamp(18px, 1.8vw, 22px) for the one row at reading distance.
 - **Body** (400, 16px, 1.5, -0.011em): running copy; plate notes run 15px at 1.6 in Ink 2, 36ch.
 - **Meta** (400, 12.5px, 1.4, Ink 3): notes, last move, hints. IDs and silence counts are 13px at 500 with tabular figures.
-- **Wordmark** (590, 14 to 17px, -0.01 to -0.02em): "Spool" beside its face chip, in the nav, the sidebar and the footer.
+- **Wordmark** (590, 14 to 17px, -0.01 to -0.02em): "Spool" behind the logo (`kit/Logo.tsx`, a spool with one loose yellow thread) in the nav, on Moves, on the missing page and in the footer. The face chip follows it in the nav and on Moves. In the sidebar the word stands beside the face chip alone.
 - **Mono** (Geist Mono 500, 10.5 to 11px, 0.04em, uppercase): SAMPLE DATA and LIVE tags, the account tag, the anatomy letters A to E, GSoC month letters and stop dates, the field's radar tags, the token field and inline code.
 
 ### Named Rules
